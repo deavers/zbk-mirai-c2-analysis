@@ -1,0 +1,12 @@
+# Suricata NIDS detection rules for analyzed Linux.Mirai variant (ZBK 2026)
+# Usage: suricata -r dump.pcap -S local.rules -l ./suricata_out
+
+alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"MALWARE-CNC Linux.Mirai Variant Registration Handshake"; flow:established,to_server; dsize:13<>32; content:"|00 00 00 01 c9 93 fb a4 bf 08 42 b3|"; depth:12; classtype:trojan-activity; sid:20261201; rev:1;)
+
+alert dns $HOME_NET any -> any 53 (msg:"MALWARE-CNC Mirai C2 Domain Query (djii345fkkier.ccwu.cc)"; dns.query; content:"djii345fkkier.ccwu.cc"; nocase; classtype:trojan-activity; sid:20261202; rev:1;)
+
+alert dns $HOME_NET any -> any 53 (msg:"MALWARE-CNC Mirai C2 Domain Query (mx7stat.duckdns.org)"; dns.query; content:"mx7stat.duckdns.org"; nocase; classtype:trojan-activity; sid:20261203; rev:1;)
+
+alert dns $HOME_NET any -> any 53 (msg:"MALWARE-CNC Mirai C2 Domain Query (dfweiiidf.cc.cd)"; dns.query; content:"dfweiiidf.cc.cd"; nocase; classtype:trojan-activity; sid:20261204; rev:1;)
+
+alert dns $HOME_NET any -> any 53 (msg:"MALWARE-CNC Mirai C2 Domain Query (yougegpt.eu.org)"; dns.query; content:"yougegpt.eu.org"; nocase; classtype:trojan-activity; sid:20261205; rev:1;)
