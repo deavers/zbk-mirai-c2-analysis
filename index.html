@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reverzní analýza a monitorování síťové komunikace C2 vybraného Linuxového malwaru | ZBK – FEI VŠB-TUO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --surface-subtle: #f0f1f4;
+      --border: #dfe2e8;
+      --border-strong: #c5cbd6;
+      --ink: #14161a;
+      --ink-secondary: #3b4252;
+      --ink-muted: #6c7586;
+      --accent: #1d4ed8;
+      --accent-soft: rgba(29, 78, 216, 0.08);
+      --danger: #991b1b;
+      --danger-soft: rgba(153, 27, 27, 0.08);
+      --ok: #166534;
+      --ok-soft: rgba(22, 101, 52, 0.08);
+      --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-serif: 'IBM Plex Serif', Georgia, serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="ink"] {
+      --bg: #0e1013;
+      --surface: #15181e;
+      --surface-subtle: #1b1f27;
+      --border: #262b36;
+      --border-strong: #373e4d;
+      --ink: #eceef2;
+      --ink-secondary: #b5bccb;
+      --ink-muted: #7d8597;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.12);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      padding: 0.65rem 2rem;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .topbar-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+    }
+
+    .theme-btn {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.28rem 0.6rem;
+      cursor: pointer;
+    }
+
+    .theme-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2.75rem 2rem 4.5rem;
+      display: grid;
+      grid-template-columns: 225px minmax(0, 740px);
+      gap: 3.5rem;
+      align-items: start;
+    }
+
+    aside.sidebar { position: sticky; top: 1.75rem; font-size: 0.85rem; }
+
+    .toc-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin-bottom: 0.65rem;
+    }
+
+    .toc-list { list-style: none; border-left: 1px solid var(--border); margin-bottom: 1.75rem; }
+
+    .toc-list li a {
+      display: block;
+      padding: 0.34rem 0 0.34rem 0.9rem;
+      color: var(--ink-muted);
+      text-decoration: none;
+      border-left: 2px solid transparent;
+      margin-left: -1px;
+    }
+
+    .toc-list li a:hover { color: var(--ink); }
+    .toc-list li a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 500; }
+    .toc-sub { padding-left: 0.8rem; font-size: 0.8rem; }
+
+    .sidebar-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.85rem;
+      font-size: 0.78rem;
+    }
+
+    .sidebar-card-title {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+
+    .hash-box {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      word-break: break-all;
+      color: var(--ink-secondary);
+      background: var(--surface-subtle);
+      padding: 0.4rem 0.5rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      margin-bottom: 0.5rem;
+      line-height: 1.4;
+    }
+
+    .copy-mini {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.32rem 0.5rem;
+      background: var(--surface);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .copy-mini:hover { background: var(--surface-subtle); color: var(--ink); }
+
+    article.report { min-width: 0; }
+
+    header.doc-header {
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--border-strong);
+      margin-bottom: 2.5rem;
+    }
+
+    .doc-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 0.65rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: 2.15rem;
+      font-weight: 600;
+      line-height: 1.22;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      margin-bottom: 0.9rem;
+    }
+
+    .doc-abstract { font-size: 1.03rem; color: var(--ink-secondary); line-height: 1.62; margin-bottom: 1.5rem; }
+
+    .doc-meta {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+
+    .doc-meta dt {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 0.18rem;
+    }
+
+    .doc-meta dd { font-weight: 500; color: var(--ink); }
+
+    section.chapter { margin-bottom: 3rem; padding-top: 0.35rem; }
+
+    h2 {
+      font-size: 1.38rem;
+      font-weight: 600;
+      color: var(--ink);
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.15rem;
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    h2 .num { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 500; color: var(--ink-muted); }
+    h3 { font-size: 1.08rem; font-weight: 600; color: var(--ink); margin: 1.85rem 0 0.65rem; }
+    p { margin-bottom: 0.95rem; color: var(--ink-secondary); }
+    strong { color: var(--ink); font-weight: 600; }
+    ul, ol { margin: 0.45rem 0 1.2rem 1.35rem; color: var(--ink-secondary); }
+    li { margin-bottom: 0.42rem; padding-left: 0.2rem; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 0.12rem 0.36rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .code-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin: 1.1rem 0 1.45rem;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.45rem 0.85rem;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+
+    .code-copy-btn {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      background: var(--surface);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.18rem 0.5rem;
+      cursor: pointer;
+    }
+
+    .code-copy-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+
+    pre {
+      padding: 0.9rem 1.05rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.56;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    .note {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      padding: 0.9rem 1.1rem;
+      margin: 1.2rem 0;
+      font-size: 0.93rem;
+    }
+
+    .note.ok { border-left-color: var(--ok); }
+    .note-title { font-weight: 600; color: var(--ink); margin-bottom: 0.25rem; font-size: 0.91rem; }
+
+    .table-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 1.1rem 0 1.5rem;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { text-align: left; padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    th {
+      background: var(--surface-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+    }
+    td { color: var(--ink-secondary); }
+
+    .tag-ioc {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 0.1rem 0.42rem;
+      border-radius: 4px;
+      font-weight: 500;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .diagram-frame {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.1rem;
+      margin: 1.2rem 0 1.5rem;
+    }
+    .diagram-frame svg { width: 100%; height: auto; display: block; }
+    .diagram-caption {
+      margin-top: 0.75rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    .workbench {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.1rem;
+      margin: 1.3rem 0 1.6rem;
+    }
+    .workbench-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      padding-bottom: 0.75rem;
+      margin-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .workbench-title { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600; color: var(--ink); }
+    .seg-controls { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .seg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 0.25rem 0.55rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+    .seg-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+
+    .byte-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.8rem; font-family: var(--font-mono); font-size: 0.8rem; }
+    .byte-cell {
+      padding: 0.32rem 0.48rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .byte-cell:hover, .byte-cell.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .byte-cell.token { border-color: rgba(153, 27, 27, 0.35); background: var(--danger-soft); }
+
+    .inspector-readout {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.68rem 0.85rem;
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+    }
+    .inspector-readout code { background: var(--surface); }
+
+    figure.evidence {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.8rem;
+      margin: 1.3rem 0 1.6rem;
+    }
+    figure.evidence img.zoomable {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+    }
+    figure.evidence img.zoomable:hover { border-color: var(--accent); }
+    .img-fallback {
+      display: none;
+      padding: 2rem 1rem;
+      text-align: center;
+      background: var(--surface-subtle);
+      border: 1px dashed var(--border-strong);
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+    figcaption {
+      margin-top: 0.65rem;
+      font-size: 0.83rem;
+      color: var(--ink-muted);
+      line-height: 1.48;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    figcaption strong { color: var(--ink-secondary); font-weight: 600; }
+    .zoom-hint { font-family: var(--font-mono); font-size: 0.71rem; color: var(--accent); white-space: nowrap; }
+
+    /* Lightbox Modal */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(10, 12, 16, 0.9);
+      backdrop-filter: blur(4px);
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1.1rem 1.5rem;
+    }
+    .lightbox.open { display: flex; }
+
+    .lb-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .lb-actions { display: flex; gap: 0.5rem; }
+    .lb-btn {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      padding: 0.32rem 0.65rem;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .lb-btn:hover { background: #334155; }
+
+    .lb-stage {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0.75rem 0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #0b0d12;
+      padding: 0.85rem;
+    }
+    .lb-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 4px;
+      transition: transform 0.16s ease;
+      transform-origin: center center;
+    }
+    .lb-stage img.zoomed {
+      max-width: none;
+      max-height: none;
+      transform: scale(1.65);
+      cursor: zoom-out;
+    }
+    .lb-caption { color: #cbd5e1; font-size: 0.85rem; text-align: center; }
+
+    .ref-list { font-size: 0.89rem; color: var(--ink-secondary); }
+    .ref-list li { margin-bottom: 0.55rem; }
+
+    footer.doc-footer {
+      border-top: 1px solid var(--border);
+      padding: 1.75rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; gap: 2rem; padding: 2rem 1.25rem 4rem; }
+      aside.sidebar { position: static; border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; }
+      .doc-meta { grid-template-columns: repeat(2, 1fr); }
+      h1 { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <span class="topbar-dot"></span>
+        <span>FEI VŠB-TUO • KATEDRA TELEKOMUNIKAČNÍ TECHNIKY • ZBK (2026)</span>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button">Vzhled: Světlý (Paper)</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="toc-label">Obsah dokumentace</div>
+      <ul class="toc-list" id="toc">
+        <li><a href="#uvod" class="active">1. Úvod</a></li>
+        <li><a href="#sota">2. Současný stav (SotA)</a></li>
+        <li>
+          <a href="#praktika">3. Praktická analýza</a>
+          <ul class="toc-list toc-sub" style="border-left:none; margin-bottom:0;">
+            <li><a href="#testbed">3.1 Izolovaný testbed</a></li>
+            <li><a href="#elf-meta">3.2 Vzorek a ELF hlavičky</a></li>
+            <li><a href="#ghidra">3.3 Statická analýza (Ghidra)</a></li>
+            <li><a href="#wireshark">3.4 Dynamický provoz</a></li>
+            <li><a href="#mock-c2">3.5 Mock C2 &amp; Suricata</a></li>
+          </ul>
+        </li>
+        <li><a href="#nazor">4. Vlastní názor a přínos</a></li>
+        <li><a href="#zaver">5. Závěr</a></li>
+        <li><a href="#reference">6. Použitá literatura</a></li>
+      </ul>
+
+      <div class="sidebar-card">
+        <div class="sidebar-card-title">Analyzovaný vzorek (SHA-256)</div>
+        <div class="hash-box" id="sampleHash">f599eb757c966e510f84b6901c78876b020262f9c7512290bb32c3662cef044c</div>
+        <button class="copy-mini" id="copyHashBtn" type="button">Kopírovat SHA-256</button>
+      </div>
+    </aside>
+
+    <article class="report">
+      <header class="doc-header">
+        <div class="doc-kicker">SEMESTRÁLNÍ PROJEKT • ZÁKLADY BEZPEČNOSTI V KOMUNIKACÍCH (ZBK)</div>
+        <h1>Reverzní analýza a monitorování síťové komunikace C2 vybraného Linuxového malwaru</h1>
+        <p class="doc-abstract">
+          Statická dekompilace reálného vzorku malwaru rodiny Mirai (<code>x86-64</code>) v nástroji Ghidra,
+          kryptoanalýza XOR obfuskace konfigurace, zachycení a dekódování C2 provozu v izolovaném sandboxu
+          (Wireshark), emulace řídicího serveru (Mock C2) a návrh detekčních pravidel pro Suricata NIDS.
+        </p>
+        <dl class="doc-meta">
+          <div>
+            <dt>Autor</dt>
+            <dd>Shynggys Sairankhan</dd>
+          </div>
+          <div>
+            <dt>Předmět</dt>
+            <dd>Základy bezpečnosti v komunikacích</dd>
+          </div>
+          <div>
+            <dt>Vyučující</dt>
+            <dd>Ing. Filip Řezáč, Ph.D.</dd>
+          </div>
+          <div>
+            <dt>Datum</dt>
+            <dd>2. prosince 2026</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section class="chapter" id="uvod">
+        <h2><span class="num">01</span> Úvod</h2>
+        <p>
+          Vestavěná linuxová zařízení připojená k internetu (směrovače, IP kamery, DVR rekordéry) často trpí
+          neaktualizovaným firmwarem a výchozími přihlašovacími údaji, což z nich činí primární cíl automatizovaných
+          botnetů. Od zveřejnění zdrojového kódu malwaru <strong>Mirai</strong> v roce 2016 vznikly stovky jeho variant,
+          které dodnes představují hlavní zdroj distribuovaných útoků odepření služby (DDoS).
+        </p>
+        <p>
+          Cílem této práce je rozebrat mechanismy komunikace <strong>Command &amp; Control (C2)</strong> u reálného
+          vzorku malwaru Mirai zachyceného na konci listopadu 2026. Postup spojuje <strong>statickou analýzu</strong>
+          binárního souboru (<code>readelf</code>, <strong>Ghidra</strong>) s <strong>dynamickou analýzou</strong>
+          síťového provozu v izolovaném virtualizovaném testbedu (<strong>QEMU/KVM + Alpine Linux + Wireshark</strong>).
+          Výsledkem je rekonstrukce binárního protokolu C2, funkční <strong>Mock C2 server</strong> v jazyce Python
+          a detekční pravidla pro systém <strong>Suricata NIDS</strong>.
+        </p>
+      </section>
+
+      <section class="chapter" id="sota">
+        <h2><span class="num">02</span> Současný stav problematiky (State of the Art)</h2>
+        <p>
+          Na rozdíl od starších linuxových botnetů (např. <em>Gafgyt</em>), které používaly textové příkazy nad IRC,
+          využívá Mirai kompaktní binární protokol nad TCP a staticky linkované binární soubory pro více architektur
+          (<code>x86-64</code>, <code>ARM</code>, <code>MIPS</code>). Moderní varianty z let 2025–2026 zavádějí
+          několik technik komplikujících síťovou detekci:
+        </p>
+        <ul>
+          <li><strong>Obcházení systémového DNS:</strong> Bot nečte <code>/etc/resolv.conf</code>, ale posílá vlastní UDP DNS dotazy přímo na veřejné resolvery (<code>223.5.5.5</code>, <code>119.29.29.29</code>), čímž obchází lokální DNS sinkhole.</li>
+          <li><strong>Vícevrstvá C2 infrastruktura:</strong> Rotace několika dynamických domén (DDNS) dešifrovaných v paměti pouze na dobu překladu DNS.</li>
+          <li><strong>Autentizace bota vůči C2:</strong> Rozšíření úvodní hlavičky o unikátní vícebajtový token forku pro odfiltrování výzkumných skenerů.</li>
+          <li><strong>Maskování v systému:</strong> Smazání spustitelného souboru po startu (<code>unlink</code>), přejmenování procesu přes <code>prctl(PR_SET_NAME)</code> na jaderné vlákno <code>kworker/0:1</code> a perzistence v <code>cron.d</code> a <code>systemd</code>.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="praktika">
+        <h2><span class="num">03</span> Praktická analýza a experimentální ověření</h2>
+
+        <h3 id="testbed">3.1 Architektura izolovaného testbedu</h3>
+        <p>
+          Pro bezpečné spuštění živého vzorku bez rizika úniku provozu do sítě fakulty nebo internetu byl v prostředí
+          <strong>QEMU/KVM</strong> (hostitel EndeavourOS) vybudován izolovaný testbed:
+        </p>
+        <ul>
+          <li><strong>Izolovaný most <code>virbr-mal</code> (<code>192.168.100.0/24</code>):</strong> Virtuální síť v <code>libvirt</code> bez režimu <code>&lt;forward&gt;</code> a s výchozí politikou <code>DROP</code> ve <code>firewalld</code>.</li>
+          <li><strong>Virtuální stroj <code>Alpine_3.24_1</code> (<code>192.168.100.88</code>):</strong> Minimální linuxový systém se snímkem <code>clean_base</code> pro okamžitý návrat do čistého stavu po každém testu.</li>
+          <li><strong>Lokální <code>iptables DNAT</code>:</strong> Odchozí DNS dotazy (UDP <code>53</code>) a C2 spojení (TCP <code>34994, 22</code>) z <code>virbr-mal</code> jsou přesměrovány zpět na hostitele <code>192.168.100.1</code> pro záznam ve <strong>Wiresharku</strong> a komunikaci s <strong>Mock C2</strong>.</li>
+        </ul>
+
+        <div class="diagram-frame">
+          <svg viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schéma izolovaného testbedu virbr-mal">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--ink-secondary);" />
+              </marker>
+              <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--accent);" />
+              </marker>
+            </defs>
+
+            <rect x="16" y="14" width="460" height="222" rx="6" fill="none" stroke="currentColor" stroke-width="1.2" style="color: var(--border-strong);" />
+            <text x="32" y="38" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="currentColor" style="color: var(--ink);">HOSTITEL: EndeavourOS (192.168.100.1)</text>
+            <text x="32" y="55" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-muted);">Izolovaná zóna firewalld (target: DROP)</text>
+
+            <rect x="32" y="72" width="200" height="56" rx="4" fill="currentColor" style="color: var(--surface-subtle);" stroke="currentColor" stroke-width="1" />
+            <text x="44" y="94" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="currentColor" style="color: var(--accent);">Wireshark &amp; Mock C2</text>
+            <text x="44" y="112" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">Odposlech virbr-mal / :4444</text>
+
+            <rect x="252" y="72" width="208" height="56" rx="4" fill="currentColor" style="color: var(--surface-subtle);" stroke="currentColor" stroke-width="1" />
+            <text x="264" y="94" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="currentColor" style="color: var(--ink);">iptables NAT (DNAT)</text>
+            <text x="264" y="112" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor" style="color: var(--ink-secondary);">UDP 53 / TCP 34994,22 -&gt; .100.1</text>
+
+            <rect x="32" y="156" width="428" height="62" rx="4" fill="currentColor" style="color: var(--accent-soft);" stroke="currentColor" stroke-width="1" />
+            <text x="46" y="180" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="currentColor" style="color: var(--accent);">VIRTUÁLNÍ MOST: virbr-mal (192.168.100.0/24)</text>
+            <text x="46" y="199" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">Bez NAT směrování • Internet blokován • Po testu revert na clean_base</text>
+
+            <rect x="524" y="14" width="280" height="82" rx="6" fill="currentColor" style="color: var(--danger-soft);" stroke="currentColor" stroke-dasharray="4 3" stroke-width="1.2" />
+            <text x="542" y="38" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="currentColor" style="color: var(--danger);">VNĚJŠÍ SÍŤ / INTERNET</text>
+            <text x="542" y="57" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">223.5.5.5 • 115.11.111.11 • C2</text>
+            <text x="542" y="76" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="currentColor" style="color: var(--danger);">[BLOKOVÁNO – ŽÁDNÝ FORWARD]</text>
+
+            <rect x="524" y="122" width="280" height="114" rx="6" fill="currentColor" style="color: var(--surface);" stroke="currentColor" stroke-width="1.2" />
+            <text x="542" y="146" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="currentColor" style="color: var(--ink);">QEMU VM: Alpine_3.24_1</text>
+            <text x="542" y="164" font-family="IBM Plex Mono, monospace" font-size="11" fill="currentColor" style="color: var(--ink-muted);">IP: 192.168.100.88 (eth0)</text>
+            <text x="542" y="185" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">• Snapshot: clean_base</text>
+            <text x="542" y="203" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">• Proces: /tmp/bot -&gt; {kworker/0:1}</text>
+            <text x="542" y="221" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">• Výchozí brána: 192.168.100.1</text>
+
+            <line x1="524" y1="186" x2="464" y2="186" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrow-accent)" style="color: var(--accent);" />
+            <line x1="132" y1="156" x2="132" y2="132" stroke="currentColor" stroke-width="1.3" marker-end="url(#arrow)" style="color: var(--ink-secondary);" />
+            <line x1="356" y1="156" x2="356" y2="132" stroke="currentColor" stroke-width="1.3" marker-end="url(#arrow)" style="color: var(--ink-secondary);" />
+          </svg>
+          <div class="diagram-caption">
+            <strong>Schéma 1:</strong> Síťová izolace testbedu <code>virbr-mal</code>. Provoz z virtuálního stroje je zachycen a přesměrován lokálně bez přístupu do vnější sítě.
+          </div>
+        </div>
+
+        <h3 id="elf-meta">3.2 Identifikace vzorku a ELF hlavičky</h3>
+        <p>
+          Vzorek byl získán z databáze <strong>MalwareBazaar (abuse.ch)</strong> (zachycen v honeypotu 30. 11. 2026)
+          a prověřen nástroji <code>file</code> a <code>readelf -h -S</code>:
+        </p>
+
+        <div class="table-box">
+          <table>
+            <thead>
+              <tr>
+                <th>Atribut</th>
+                <th>Hodnota</th>
+                <th>Význam pro analýzu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>SHA-256</strong></td>
+                <td><code>f599eb757c966e510f84b6901c78876b020262f9c7512290bb32c3662cef044c</code></td>
+                <td>Jednoznačná identifikace vzorku</td>
+              </tr>
+              <tr>
+                <td><strong>Architektura</strong></td>
+                <td><code>ELF 64-bit LSB executable, x86-64</code> (994 056 B)</td>
+                <td>Nativní spustitelný soubor pro 64bitový Linux</td>
+              </tr>
+              <tr>
+                <td><strong>Linkování</strong></td>
+                <td><code>statically linked, stripped</code></td>
+                <td>Obsahuje staticky přilinkovanou <code>glibc</code>; bez symbolů</td>
+              </tr>
+              <tr>
+                <td><strong>Entry point</strong></td>
+                <td><code>0x4021f0</code> (sekce <code>.text</code>: <code>0x401200–0x4bdb20</code>)</td>
+                <td>Rutina <code>_start</code> předává adresu <code>main</code> do <code>__libc_start_main</code></td>
+              </tr>
+              <tr>
+                <td><strong>Pakování</strong></td>
+                <td>Bez UPX komprese</td>
+                <td>Kód v <code>.text</code> je přímo čitelný v dekompilátoru Ghidra</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/Readelf.png" alt="Výpis ELF hlavičky nástrojem readelf -h" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/Readelf.png</div>
+          <figcaption>
+            <span><strong>Obr. 1:</strong> Výpis <code>readelf -h</code> potvrzující formát ELF64 <code>x86-64</code> a vstupní bod <code>0x4021f0</code>.</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <h3 id="ghidra">3.3 Statická analýza v nástroji Ghidra</h3>
+        <p>
+          Trasováním od vstupního bodu <code>0x4021f0</code> (<code>entry</code>) přes funkci <code>__libc_start_main</code>
+          (<code>FUN_0040dfe0</code>, registr <code>RDI</code>) byla nalezena uživatelská funkce <strong><code>main</code>
+          na adrese <code>0x4018b0</code></strong>. Společně s řetězci na začátku sekce <code>.rodata</code> (<code>0x4be000</code>)
+          odhalila následující chování:
+        </p>
+        <ul>
+          <li><strong>Anti-Debugging:</strong> Čtení <code>TracerPid:</code> v <code>/proc/self/status</code> a zachycení signálu <code>SIGTRAP</code>.</li>
+          <li><strong>Maskování a samo-odstranění:</strong> Přepsání <code>argv[0]</code> a volání <code>prctl(PR_SET_NAME, "kworker/0:1")</code>, odpojení na pozadí (<code>fork</code>) a smazání souboru z disku (<code>unlink</code>).</li>
+          <li><strong>Perzistence:</strong> Zápis úloh do <code>/etc/cron.d</code>, <code>~/.config/systemd/user</code> (<code>#ak-boot-v3</code>) a zámkového souboru <code>/tmp/.kworkerd.respawn</code>.</li>
+        </ul>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/entry.png" alt="Dekompilace vstupního bodu entry v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/entry.png</div>
+          <figcaption>
+            <span><strong>Obr. 2:</strong> Vstupní bod <code>entry</code> (<code>0x4021f0</code>) předávající ukazatel na funkci <code>main</code> (<code>0x4018b0</code>).</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/main.png" alt="Dekompilovaná hlavní funkce main (0x4018b0) v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/main.png</div>
+          <figcaption>
+            <span><strong>Obr. 3:</strong> Hlavní smyčka <code>main</code> (<code>0x4018b0</code>): maskování na <code>kworker/0:1</code>, vytvoření TCP soketu a volání <code>resolve_cnc_addr</code>.</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <p>
+          <strong>Kryptoanalýza obfuskace (<code>obfuscate</code> na adrese <code>0x40b560</code>):</strong>
+          Namísto klasického klíče Mirai (<code>0xDEADBEEF</code>) načítá rutina <code>obfuscate</code> 32bitový klíč
+          <strong><code>0x6D53D2C2</code></strong> z proměnné <code>DAT_004ef0f4</code> a každý bajt řetězce postupně
+          xoruje se všemi čtyřmi bajty klíče. Kvůli asociativitě XOR se klíč redukuje na jediný bajt
+          <code>0xC2 ^ 0xD2 ^ 0x53 ^ 0x6D = 0x2E</code> (porušení Kerckhoffsova principu), čímž lze staticky
+          dešifrovat např. doménu <code>mx7stat.duckdns.org</code>.
+        </p>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span>Ghidra Decompiler • FUN_0040b560 (obfuscate)</span>
+            <button class="code-copy-btn" type="button" onclick="copyCode(this)">Kopírovat</button>
+          </div>
+          <pre>void obfuscate(uint param_1) {
+  uint32_t xor_key = DAT_004ef0f4; // .data (0x4ef0f4): 0x6D53D2C2
+  long entry_offset = (ulong)(param_1 &amp; 0xff) * 0x10;
+  char **str_ptr = (char **)(&amp;DAT_004fa920 + entry_offset);
+  uint16_t len = *(uint16_t *)(&amp;DAT_004fa928 + entry_offset);
+
+  for (int i = 0; i &lt; len; i++) {
+    (*str_ptr)[i] ^= (uint8_t)(xor_key);       // ^ 0xC2
+    (*str_ptr)[i] ^= (uint8_t)(xor_key &gt;&gt; 8);  // ^ 0xD2
+    (*str_ptr)[i] ^= (uint8_t)(xor_key &gt;&gt; 16); // ^ 0x53
+    (*str_ptr)[i] ^= (uint8_t)(xor_key &gt;&gt; 24); // ^ 0x6D  (efektivně ^ 0x2E)
+  }
+}</pre>
+        </div>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/obfuscate.png" alt="Dekompilovaná funkce obfuscate a XOR klíč 0x6D53D2C2 v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/obfuscate.png</div>
+          <figcaption>
+            <span><strong>Obr. 4:</strong> Funkce <code>obfuscate</code> (<code>0x40b560</code>) vpravo a 32bitový XOR klíč <code>6D53D2C2h</code> v sekci <code>.data</code> (<code>0x4ef0f4</code>) vlevo.</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <div class="workbench" id="protocolInspector">
+          <div class="workbench-head">
+            <span class="workbench-title">INTERAKTIVNÍ INSPEKTOR: 19B C2 HANDSHAKE &amp; XOR DEKODÉR</span>
+            <div class="seg-controls">
+              <button class="seg-btn active" type="button" data-mode="handshake">19B Handshake</button>
+              <button class="seg-btn" type="button" data-mode="xor">XOR Dekodér (0x2E)</button>
+            </div>
+          </div>
+          <div id="workbenchBody"></div>
+        </div>
+
+        <p>
+          <strong>Komunikační protokol C2 (<code>resolve_cnc_addr</code> a <code>attack_parse</code>):</strong>
+          Ve funkci <code>resolve_cnc_addr</code> (<code>0x40ac40</code>) bot v cyklu odemkne doménu z tabulky, přeloží ji
+          vlastním DNS klientem a ihned v paměti opět zašifruje. Cílový C2 port je <code>0xb288</code> (Big-Endian
+          <code>0x88b2</code> = <strong>TCP 34994</strong>). Po spojení odesílá bot <strong>19bajtový handshake</strong>
+          (hlavička <code>00 00 00 01</code>, 8bajtový token <code>c9 93 fb a4 bf 08 42 b3</code>, délka <code>06</code>
+          a <code>"x86_64"</code>). Příchozí DDoS příkazy parsuje <code>attack_parse</code> (<code>0x4045f0</code>):
+        </p>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/resolve_cnc.png" alt="Funkce resolve_cnc_addr a nulový bajt na 0x4bff81 v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/resolve_cnc.png</div>
+          <figcaption>
+            <span><strong>Obr. 5:</strong> Dekompilovaná funkce <code>resolve_cnc_addr</code> (<code>0x40ac40</code>) s rotací 4 domén a nastavením portu <code>0xb288</code> (<code>34994</code>).</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <div class="table-box">
+          <table>
+            <thead>
+              <tr>
+                <th>Offset</th>
+                <th>Délka</th>
+                <th>Pole</th>
+                <th>Význam v binárním protokolu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>0x00</code></td>
+                <td>2 B</td>
+                <td><code>packet_len</code></td>
+                <td>Celková délka paketu (Big-Endian); <code>0x0000</code> = Heartbeat ping</td>
+              </tr>
+              <tr>
+                <td><code>0x02</code></td>
+                <td>4 B</td>
+                <td><code>duration</code></td>
+                <td>Doba trvání útoku v sekundách (<code>uint32_t</code>, Big-Endian)</td>
+              </tr>
+              <tr>
+                <td><code>0x06</code></td>
+                <td>1 B</td>
+                <td><code>vector_id</code></td>
+                <td>Identifikátor vektoru útoku (UDP, SYN, ACK, HTTP flood)</td>
+              </tr>
+              <tr>
+                <td><code>0x07</code></td>
+                <td>1 B</td>
+                <td><code>num_targets</code></td>
+                <td>Počet cílů (<em>N</em> &ge; 1)</td>
+              </tr>
+              <tr>
+                <td><code>0x08</code></td>
+                <td>5 &times; <em>N</em> B</td>
+                <td><code>targets[]</code></td>
+                <td>Pole cílů: 4 B IPv4 adresa + 1 B maska podsítě (CIDR)</td>
+              </tr>
+              <tr>
+                <td><code>0x08 + 5N</code></td>
+                <td>1 B + TLV</td>
+                <td><code>options[]</code></td>
+                <td>Volitelné parametry ve formátu TLV (klíč, délka, hodnota)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="wireshark">3.4 Dynamická analýza provozu (Wireshark)</h3>
+        <p>
+          Po spuštění vzorku v izolovaném stroji <code>Alpine_3.24_1</code> potvrdil příkaz <code>ps aux</code> smazání
+          binárky z disku a maskování běžících procesů pod názvem <code>{kworker/0:1} /tmp/bot</code>. Záznam provozu
+          ve <strong>Wiresharku</strong> na rozhraní <code>virbr-mal</code> ukázal přímé UDP DNS dotazy na servery
+          <code>223.5.5.5</code> a <code>119.29.29.29</code> se všemi čtyřmi dešifrovanými C2 doménami a následný pokus
+          o TCP spojení (<code>[SYN]</code>) na záložní cíl <code>115.11.111.11:22</code>.
+        </p>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/alpine_psaux.png" alt="Výpis procesů v Alpine Linuxu s maskováním kworker" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/alpine_psaux.png</div>
+          <figcaption>
+            <span><strong>Obr. 6:</strong> Výpis procesů (<code>ps aux</code>) v Alpine Linuxu potvrzující maskování pod názvem <code>{kworker/0:1}</code>.</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <div class="table-box">
+          <table>
+            <thead>
+              <tr>
+                <th>Index</th>
+                <th>Dešifrovaná C2 doména (IOC)</th>
+                <th>Cílový resolver</th>
+                <th>Ověření</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>0x01</code></td>
+                <td><span class="tag-ioc">mx7stat.duckdns[.]org</span></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+                <td>Staticky (<code>XOR 0x2E</code>) i dynamicky v DNS</td>
+              </tr>
+              <tr>
+                <td><code>0x05</code></td>
+                <td><span class="tag-ioc">djii345fkkier.ccwu[.]cc</span></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+                <td>Zachyceno ve Wiresharku (DNS Query <code>0xc077</code>)</td>
+              </tr>
+              <tr>
+                <td><code>0x06</code></td>
+                <td><span class="tag-ioc">dfweiiidf.cc[.]cd</span></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+                <td>Zachyceno ve Wiresharku (DNS Query <code>0xdbba</code>)</td>
+              </tr>
+              <tr>
+                <td><code>0x07</code></td>
+                <td><span class="tag-ioc">yougegpt.eu[.]org</span></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+                <td>Zachyceno ve Wiresharku (DNS Query <code>0x0b9c</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="evidence">
+          <img class="zoomable" src="screenshots/wireshark.jpeg" alt="Zachycení DNS dotazů na C2 domény ve Wiresharku" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/wireshark.jpeg</div>
+          <figcaption>
+            <span><strong>Obr. 7:</strong> Zachycení dešifrovaných DNS dotazů na C2 domény a pokusu o TCP spojení na <code>115.11.111.11:22</code> ve Wiresharku.</span>
+            <span class="zoom-hint">[Kliknutím přiblížit]</span>
+          </figcaption>
+        </figure>
+
+        <div class="note ok">
+          <div class="note-title">Obnova čistého stavu testbedu</div>
+          Po uložení záznamu (<code>.pcap</code>) byl virtuální stroj ukončen a vrácen do výchozího snímku příkazem
+          <code>virsh snapshot-revert Alpine_3.24_1 clean_base</code>.
+        </div>
+
+        <h3 id="mock-c2">3.5 Emulace Mock C2 serveru a pravidla Suricata NIDS</h3>
+        <p>
+          Pro demonstraci komunikace bota s řídicím serverem byl v jazyce Python vytvořen <strong>Mock C2 server</strong>
+          na rozhraní <code>192.168.100.1:4444</code> (kam <code>iptables DNAT</code> směruje porty <code>34994</code> a
+          <code>22</code>), který ověřuje 19bajtový handshake a odesílá testovací binární příkaz ve formátu
+          <code>attack_parse</code>:
+        </p>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span>mock_c2.py • Emulace C2 protokolu</span>
+            <button class="code-copy-btn" type="button" onclick="copyCode(this)">Kopírovat</button>
+          </div>
+          <pre>import socket, struct
+
+EXPECTED_MAGIC = b"\x00\x00\x00\x01\xc9\x93\xfb\xa4\xbf\x08\x42\xb3"
+
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as srv:
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("192.168.100.1", 4444))
+    srv.listen(1)
+    conn, addr = srv.accept()
+    with conn:
+        hdr = conn.recv(19)
+        if hdr.startswith(EXPECTED_MAGIC):
+            arch_len = hdr[12]
+            print(f"[+] Autentizovaný bot {addr[0]}, arch={hdr[13:13+arch_len].decode()}")
+            payload = struct.pack("!IBB4sBB", 10, 1, 1, socket.inet_aton("192.168.100.99"), 32, 0)
+            conn.sendall(struct.pack("!H", len(payload) + 2) + payload)</pre>
+        </div>
+
+        <p>
+          Na základě extrahovaných domén i invariantního 12bajtového prefixu registračního handshake byla sestavena
+          detekční pravidla pro <strong>Suricata NIDS</strong>:
+        </p>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span>local.rules • Suricata NIDS Signatures</span>
+            <button class="code-copy-btn" type="button" onclick="copyCode(this)">Kopírovat pravidla</button>
+          </div>
+          <pre>alert tcp $HOME_NET any -&gt; $EXTERNAL_NET any ( \
+    msg:"MALWARE-CNC Linux.Mirai Variant Registration Handshake"; \
+    flow:established,to_server; dsize:13&lt;&gt;32; \
+    content:"|00 00 00 01 c9 93 fb a4 bf 08 42 b3|"; depth:12; \
+    classtype:trojan-activity; sid:20261201; rev:1; )
+
+alert dns $HOME_NET any -&gt; any 53 ( \
+    msg:"MALWARE-CNC Mirai C2 Domain Query (djii345fkkier.ccwu.cc)"; \
+    dns.query; content:"djii345fkkier.ccwu.cc"; nocase; \
+    classtype:trojan-activity; sid:20261202; rev:1; )
+
+alert dns $HOME_NET any -&gt; any 53 ( \
+    msg:"MALWARE-CNC Mirai C2 Domain Query (mx7stat.duckdns.org)"; \
+    dns.query; content:"mx7stat.duckdns.org"; nocase; \
+    classtype:trojan-activity; sid:20261203; rev:1; )</pre>
+        </div>
+      </section>
+
+      <section class="chapter" id="nazor">
+        <h2><span class="num">04</span> Vlastní názor a přínos k řešení projektu</h2>
+        <p>
+          Analýza ukazuje výrazný nepoměr mezi pokročilým maskováním běhu malwaru (odstranění symbolů, napodobení
+          vlákna <code>kworker</code>, obcházení lokálního DNS a autentizační token v C2 relaci) a triviální
+          kryptografickou ochranou konfigurace. Změna 32bitového klíče z <code>0xDEADBEEF</code> na <code>0x6D53D2C2</code>
+          sice obejde staré statické signatury, ale matematicky jde stále o jednoznakovou XOR substituci (<code>0x2E</code>).
+        </p>
+        <p>
+          <strong>Vlastní přínos</strong> spočívá v propojení celého postupu nad čerstvým vzorkem z konce roku 2026:
+          vybudování bezpečného sandboxu s lokálním <code>DNAT</code> přesměrováním, kompletní reverzní rekonstrukci
+          C2 protokolu v Ghidře, ověření provozu ve Wiresharku a vytvoření emulačního Mock C2 serveru se signaturami Suricata NIDS.
+        </p>
+      </section>
+
+      <section class="chapter" id="zaver">
+        <h2><span class="num">05</span> Závěr</h2>
+        <p>
+          V projektu byl vytvořen izolovaný testbed a provedena statická i dynamická analýza reálného vzorku malwaru
+          rodiny Mirai. Statická analýza v Ghidře odhalila mechanismy anti-debuggingu, perzistence i kryptografickou
+          slabinu v rutině <code>obfuscate</code>, zatímco dynamická analýza ve Wiresharku zachytila všechny čtyři
+          C2 domény v otevřené podobě. Získané poznatky byly využity pro implementaci Mock C2 serveru a návrh
+          detekčních pravidel Suricata NIDS.
+        </p>
+      </section>
+
+      <section class="chapter" id="reference">
+        <h2><span class="num">06</span> Použitá literatura a zdroje</h2>
+        <ol class="ref-list">
+          <li>ANTONAKAKIS, Manos, et al. <em>Understanding the Mirai Botnet</em>. In: 26th USENIX Security Symposium (USENIX Security 17). Vancouver, BC: USENIX Association, 2017, s. 1093–1110. ISBN 978-1-931971-40-9.</li>
+          <li>ABUSE.CH. <em>MalwareBazaar Database – Sample SHA256: f599eb757c966e510f84b6901c78876b020262f9c7512290bb32c3662cef044c</em> [online]. 2026-11-30 [cit. 2026-12-02]. Dostupné z: <code>https://bazaar.abuse.ch/</code></li>
+          <li>NATIONAL SECURITY AGENCY (NSA). <em>Ghidra Software Reverse Engineering Framework – Documentation</em> [online]. [cit. 2026-12-02]. Dostupné z: <code>https://ghidra-sre.org/</code></li>
+          <li>OPEN INFORMATION SECURITY FOUNDATION (OISF). <em>Suricata User Guide – Rules Format</em> [online]. [cit. 2026-12-02]. Dostupné z: <code>https://docs.suricata.io/</code></li>
+          <li>ŘEZÁČ, Filip. <em>Základy bezpečnosti v komunikacích (ZBK) – Přednášky a studijní opory</em>. Ostrava: VŠB – Technická univerzita Ostrava, FEI, 2026.</li>
+        </ol>
+      </section>
+    </article>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Zvětšený náhled obrázku">
+    <div class="lb-bar">
+      <span id="lbTitle">Náhled snímku</span>
+      <div class="lb-actions">
+        <button class="lb-btn" id="lbZoomBtn" type="button">Přiblížit (1.65x)</button>
+        <button class="lb-btn" id="lbCloseBtn" type="button">Zavřít (Esc)</button>
+      </div>
+    </div>
+    <div class="lb-stage" id="lbStage">
+      <img id="lbImg" src="" alt="" />
+    </div>
+    <div class="lb-caption" id="lbCaption"></div>
+  </div>
+
+  <footer class="doc-footer">
+    Semestrální projekt • Základy bezpečnosti v komunikacích (ZBK) • FEI VŠB-TU Ostrava • 2026
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    const rootEl = document.documentElement;
+    themeToggle.addEventListener('click', () => {
+      const isInk = rootEl.getAttribute('data-theme') === 'ink';
+      rootEl.setAttribute('data-theme', isInk ? 'paper' : 'ink');
+      themeToggle.textContent = isInk ? 'Vzhled: Světlý (Paper)' : 'Vzhled: Tmavý (Ink)';
+    });
+
+    document.getElementById('copyHashBtn').addEventListener('click', function () {
+      const hash = document.getElementById('sampleHash').textContent.trim();
+      navigator.clipboard.writeText(hash);
+      this.textContent = 'Zkopírováno';
+      setTimeout(() => { this.textContent = 'Kopírovat SHA-256'; }, 1500);
+    });
+
+    function copyCode(btn) {
+      const pre = btn.closest('.code-panel').querySelector('pre');
+      navigator.clipboard.writeText(pre.textContent);
+      const orig = btn.textContent;
+      btn.textContent = 'Zkopírováno';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    }
+
+    const sections = document.querySelectorAll('section.chapter, h3[id]');
+    const navLinks = document.querySelectorAll('#toc a');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('id');
+          navLinks.forEach(link => {
+            link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+          });
+        }
+      });
+    }, { rootMargin: '-15% 0px -70% 0px' });
+    sections.forEach(sec => observer.observe(sec));
+
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lbImg');
+    const lbTitle = document.getElementById('lbTitle');
+    const lbCaption = document.getElementById('lbCaption');
+    const lbZoomBtn = document.getElementById('lbZoomBtn');
+    const lbCloseBtn = document.getElementById('lbCloseBtn');
+    let isZoomed = false;
+
+    function setZoom(state) {
+      isZoomed = state;
+      lbImg.classList.toggle('zoomed', isZoomed);
+      lbZoomBtn.textContent = isZoomed ? 'Zmenšit (1x)' : 'Přiblížit (1.65x)';
+    }
+
+    document.querySelectorAll('figure.evidence img.zoomable').forEach(img => {
+      img.addEventListener('click', () => {
+        const fig = img.closest('figure.evidence');
+        const capText = fig.querySelector('figcaption span')?.textContent || img.alt;
+        lbImg.src = img.src;
+        lbImg.alt = img.alt;
+        lbTitle.textContent = img.getAttribute('src');
+        lbCaption.textContent = capText;
+        setZoom(false);
+        lb.classList.add('open');
+      });
+    });
+
+    lbImg.addEventListener('click', () => setZoom(!isZoomed));
+    lbZoomBtn.addEventListener('click', () => setZoom(!isZoomed));
+    lbCloseBtn.addEventListener('click', () => lb.classList.remove('open'));
+    lb.addEventListener('click', (e) => {
+      if (e.target === lb || e.target === document.getElementById('lbStage')) lb.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && lb.classList.contains('open')) lb.classList.remove('open');
+    });
+
+    const workbenchBody = document.getElementById('workbenchBody');
+    const modeBtns = document.querySelectorAll('.seg-btn');
+
+    const handshakeSegments = [
+      { bytes: '00 00 00 01', label: 'Offset 0x00 (4 B) • Hlavička registrace', desc: 'Identifikátor nového bota (DAT_004c5584) oznamující C2 serveru zahájení relace.', token: false },
+      { bytes: 'c9 93 fb a4 bf 08 42 b3', label: 'Offset 0x04 (8 B) • Autentizační token forku', desc: 'Unikátní 64bitová signatura tohoto forku (DAT_004c5590), kterou C2 server odlišuje své boty od síťových skenerů.', token: true },
+      { bytes: '06', label: 'Offset 0x0C (1 B) • Délka řetězce architektury', desc: 'Jednobajtová délka následujícího identifikátoru platformy (6 znaků).', token: false },
+      { bytes: '78 38 36 5f 36 34', label: 'Offset 0x0D (6 B) • Architektura ("x86_64")', desc: 'ASCII řetězec "x86_64" (případně hodnota z argv[1]), podle kterého C2 eviduje architekturu uzlu.', token: false }
+    ];
+
+    const xorEntries = [
+      { idx: '0x01', hex: '43 56 19 5d 5a 4f 5a 00 4a 5b 4d 45 4a 40 5d 00 41 5c 49', decoded: 'mx7stat.duckdns.org' },
+      { idx: '0x05', hex: '4a 44 47 47 1d 1a 1b 48 45 45 47 4b 5c 00 4d 4d 59 5b 00 4d 4d', decoded: 'djii345fkkier.ccwu.cc' },
+      { idx: '0x06', hex: '4a 48 59 4b 47 47 47 4a 48 00 4d 4d 00 4d 4a', decoded: 'dfweiiidf.cc.cd' },
+      { idx: '0x07', hex: '57 41 5b 49 4b 49 5e 5a 00 4b 5b 00 41 5c 49', decoded: 'yougegpt.eu.org' }
+    ];
+
+    function renderHandshake() {
+      let html = '<div class="byte-strip">';
+      handshakeSegments.forEach((seg, i) => {
+        html += `<button type="button" class="byte-cell ${seg.token ? 'token' : ''} ${i === 0 ? 'selected' : ''}" data-idx="${i}">${seg.bytes}</button>`;
+      });
+      html += '</div><div class="inspector-readout" id="hsReadout"></div>';
+      workbenchBody.innerHTML = html;
+
+      const readout = document.getElementById('hsReadout');
+      const cells = workbenchBody.querySelectorAll('.byte-cell');
+      function selectSeg(idx) {
+        cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
+        const s = handshakeSegments[idx];
+        readout.innerHTML = `<strong>${s.label}</strong><br>${s.desc}`;
+      }
+      cells.forEach(cell => cell.addEventListener('click', () => selectSeg(Number(cell.dataset.idx))));
+      selectSeg(0);
+    }
+
+    function renderXor() {
+      let html = '<div class="byte-strip">';
+      xorEntries.forEach((item, i) => {
+        html += `<button type="button" class="byte-cell ${i === 0 ? 'selected' : ''}" data-idx="${i}">Index ${item.idx}</button>`;
+      });
+      html += '</div><div class="inspector-readout" id="xorReadout"></div>';
+      workbenchBody.innerHTML = html;
+
+      const readout = document.getElementById('xorReadout');
+      const cells = workbenchBody.querySelectorAll('.byte-cell');
+      function selectXor(idx) {
+        cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
+        const item = xorEntries[idx];
+        readout.innerHTML = `<strong>Šifrovaná data (.rodata):</strong> <code>${item.hex}</code><br><strong>Operace:</strong> <code>byte ^ 0x6D53D2C2</code> (efektivní klíč <code>0x2E</code>) &rarr; <code>${item.decoded}</code>`;
+      }
+      cells.forEach(cell => cell.addEventListener('click', () => selectXor(Number(cell.dataset.idx))));
+      selectXor(0);
+    }
+
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (btn.dataset.mode === 'handshake') renderHandshake();
+        else renderXor();
+      });
+    });
+
+    renderHandshake();
+  </script>
+</body>
+</html>
