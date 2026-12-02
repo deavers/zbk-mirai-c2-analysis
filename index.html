@@ -544,6 +544,55 @@
       .doc-meta { grid-template-columns: repeat(2, 1fr); }
       h1 { font-size: 1.8rem; }
     }
+  
+    .live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin: 0.75rem 0; }
+    @media (max-width: 720px) { .live-grid { grid-template-columns: 1fr; } }
+    .live-field label { display: block; font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 0.25rem; }
+    .live-input {
+      width: 100%; font-family: var(--font-mono); font-size: 0.84rem; padding: 0.45rem 0.6rem;
+      border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+    }
+    .sim-badge { display: inline-block; font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; padding: 0.14rem 0.5rem; border-radius: 4px; margin-right: 0.4rem; }
+    .sim-badge.alert { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); }
+    .sim-badge.pass { background: var(--ok-soft, #dcfce7); color: var(--ok, #14532d); border: 1px solid var(--ok, #15803d); }
+    .stepper-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .step-pill {
+      font-family: var(--font-mono); font-size: 0.76rem; padding: 0.32rem 0.65rem; border-radius: 4px;
+      border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink-secondary); cursor: pointer;
+    }
+    .step-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .evidence-explain {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1rem; align-items: start;
+      margin: 1.25rem 0 1.65rem;
+    }
+    @media (max-width: 920px) { .evidence-explain { grid-template-columns: 1fr; } }
+    .evidence-explain figure.evidence { margin: 0; }
+    .explain-card {
+      background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+      border-radius: 6px; padding: 0.9rem 1.05rem; font-size: 0.88rem; line-height: 1.5; color: var(--ink-secondary);
+    }
+    .explain-card h4 {
+      font-family: var(--font-mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--accent); margin: 0 0 0.5rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border);
+    }
+    .explain-card ol, .explain-card ul { margin: 0 0 0 1.1rem; padding: 0; }
+    .explain-card li { margin-bottom: 0.38rem; }
+    .explain-card strong { color: var(--ink); }
+    .glossary-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+      padding: 0.85rem 1.05rem; margin: 1.1rem 0 1.5rem;
+    }
+    .glossary-box summary {
+      cursor: pointer; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700;
+      color: var(--accent); letter-spacing: 0.03em;
+    }
+    .glossary-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.65rem; margin-top: 0.75rem; font-size: 0.85rem; color: var(--ink-secondary);
+    }
+    .glossary-item { background: var(--surface-subtle); padding: 0.55rem 0.7rem; border-radius: 5px; border: 1px solid var(--border); }
+    .glossary-item b { display: block; color: var(--ink); font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 0.15rem; }
+
   </style>
 </head>
 <body>
@@ -571,7 +620,7 @@
             <li><a href="#elf-meta">3.2 Vzorek a ELF hlavičky</a></li>
             <li><a href="#ghidra">3.3 Statická analýza (Ghidra)</a></li>
             <li><a href="#wireshark">3.4 Dynamický provoz</a></li>
-            <li><a href="#mock-c2">3.5 Mock C2 &amp; Suricata</a></li>
+            <li><a href="#suricata-nids">3.5 Detekce v Suricata NIDS</a></li>
           </ul>
         </li>
         <li><a href="#nazor">4. Vlastní názor a přínos</a></li>
@@ -593,7 +642,7 @@
         <p class="doc-abstract">
           Statická dekompilace reálného vzorku malwaru rodiny Mirai (<code>x86-64</code>) v nástroji Ghidra,
           kryptoanalýza XOR obfuskace konfigurace, zachycení a dekódování C2 provozu v izolovaném sandboxu
-          (Wireshark), emulace řídicího serveru (Mock C2) a návrh detekčních pravidel pro Suricata NIDS.
+          (Wireshark) a návrh detekčních pravidel pro systém Suricata NIDS.
         </p>
         <dl class="doc-meta">
           <div>
@@ -628,10 +677,23 @@
           vzorku malwaru Mirai zachyceného na konci listopadu 2026. Postup spojuje <strong>statickou analýzu</strong>
           binárního souboru (<code>readelf</code>, <strong>Ghidra</strong>) s <strong>dynamickou analýzou</strong>
           síťového provozu v izolovaném virtualizovaném testbedu (<strong>QEMU/KVM + Alpine Linux + Wireshark</strong>).
-          Výsledkem je rekonstrukce binárního protokolu C2, funkční <strong>Mock C2 server</strong> v jazyce Python
-          a detekční pravidla pro systém <strong>Suricata NIDS</strong>.
+          Výsledkem je rekonstrukce binárního protokolu C2, zachycení C2 domén v živém provozu
+          a návrh detekčních pravidel pro systém <strong>Suricata NIDS</strong>.
         </p>
       </section>
+
+      
+        <details class="glossary-box">
+          <summary>Slovníček pojmů pro rychlou orientaci (klikni pro rozbalení)</summary>
+          <div class="glossary-grid">
+            <div class="glossary-item"><b>C2 (Command &amp; Control)</b>Řídicí server, ze kterého útočník posílá příkazy nakaženým zařízením (botům).</div>
+            <div class="glossary-item"><b>ELF (stripped / static)</b>Formát spustitelného souboru v Linuxu. <em>Stripped</em> znamená, že byly odstraněny názvy funkcí; <em>static</em> že obsahuje knihovny uvnitř.</div>
+            <div class="glossary-item"><b>Ghidra</b>Nástroj pro reverzní inženýrství (dekompilátor), který převádí strojový kód zpět do čitelného pseudokódu v C.</div>
+            <div class="glossary-item"><b>XOR obfuskace</b>Jednoduché skrytí textu pomocí bitové operace XOR, aby domény nešly přečíst přímo příkazem <code>strings</code>.</div>
+            <div class="glossary-item"><b>DNAT &amp; Sandbox</b>Izolovaný virtuální stroj bez přístupu na internet. <code>DNAT</code> přesměruje odchozí dotazy bota na hostitele, kde je vidíme.</div>
+            <div class="glossary-item"><b>Handshake &amp; IOC</b><em>Handshake</em> je první přihlašovací zpráva bota k C2. <em>IOC</em> (Indicator of Compromise) je stopa útoku (doména, IP, hash).</div>
+          </div>
+        </details>
 
       <section class="chapter" id="sota">
         <h2><span class="num">02</span> Současný stav problematiky (State of the Art)</h2>
@@ -660,7 +722,7 @@
         <ul>
           <li><strong>Izolovaný most <code>virbr-mal</code> (<code>192.168.100.0/24</code>):</strong> Virtuální síť v <code>libvirt</code> bez režimu <code>&lt;forward&gt;</code> a s výchozí politikou <code>DROP</code> ve <code>firewalld</code>.</li>
           <li><strong>Virtuální stroj <code>Alpine_3.24_1</code> (<code>192.168.100.88</code>):</strong> Minimální linuxový systém se snímkem <code>clean_base</code> pro okamžitý návrat do čistého stavu po každém testu.</li>
-          <li><strong>Lokální <code>iptables DNAT</code>:</strong> Odchozí DNS dotazy (UDP <code>53</code>) a C2 spojení (TCP <code>34994, 22</code>) z <code>virbr-mal</code> jsou přesměrovány zpět na hostitele <code>192.168.100.1</code> pro záznam ve <strong>Wiresharku</strong> a komunikaci s <strong>Mock C2</strong>.</li>
+          <li><strong>Lokální <code>iptables DNAT</code>:</strong> Odchozí DNS dotazy (UDP <code>53</code>) a C2 spojení (TCP <code>34994, 22</code>) z <code>virbr-mal</code> jsou přesměrovány zpět na hostitele <code>192.168.100.1</code> pro záznam a analýzu ve <strong>Wiresharku</strong>.</li>
         </ul>
 
         <div class="diagram-frame">
@@ -679,8 +741,8 @@
             <text x="32" y="55" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-muted);">Izolovaná zóna firewalld (target: DROP)</text>
 
             <rect x="32" y="72" width="200" height="56" rx="4" fill="currentColor" style="color: var(--surface-subtle);" stroke="currentColor" stroke-width="1" />
-            <text x="44" y="94" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="currentColor" style="color: var(--accent);">Wireshark &amp; Mock C2</text>
-            <text x="44" y="112" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">Odposlech virbr-mal / :4444</text>
+            <text x="44" y="94" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="currentColor" style="color: var(--accent);">Wireshark Capture</text>
+            <text x="44" y="112" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="currentColor" style="color: var(--ink-secondary);">Odposlech rozhraní virbr-mal</text>
 
             <rect x="252" y="72" width="208" height="56" rx="4" fill="currentColor" style="color: var(--surface-subtle);" stroke="currentColor" stroke-width="1" />
             <text x="264" y="94" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="currentColor" style="color: var(--ink);">iptables NAT (DNAT)</text>
@@ -756,7 +818,8 @@
           </table>
         </div>
 
-        <figure class="evidence">
+        <div class="evidence-explain">
+<figure class="evidence">
           <img class="zoomable" src="screenshots/Readelf.png" alt="Výpis ELF hlavičky nástrojem readelf -h" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
           <div class="img-fallback">Snímek obrazovky: screenshots/Readelf.png</div>
           <figcaption>
@@ -764,6 +827,11 @@
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Co přesně vidíme na snímku (readelf -h)</h4>
+<ul><li><strong>Class: ELF64 &amp; Machine: X86-64</strong> — soubor je klasický 64bitový program pro Linux, ne skript.</li><li><strong>Type: EXEC</strong> — přímo spustitelný soubor.</li><li><strong>Entry point address: 0x4021f0</strong> — přesná adresa v paměti, kde procesor začne program vykonávat. Protože soubor nemá názvy funkcí (<em>stripped</em>), právě odtud hledáme hlavní funkci <code>main()</code>.</li></ul>
+</div>
+</div>
 
         <h3 id="ghidra">3.3 Statická analýza v nástroji Ghidra</h3>
         <p>
@@ -778,7 +846,8 @@
           <li><strong>Perzistence:</strong> Zápis úloh do <code>/etc/cron.d</code>, <code>~/.config/systemd/user</code> (<code>#ak-boot-v3</code>) a zámkového souboru <code>/tmp/.kworkerd.respawn</code>.</li>
         </ul>
 
-        <figure class="evidence">
+        <div class="evidence-explain">
+<figure class="evidence">
           <img class="zoomable" src="screenshots/entry.png" alt="Dekompilace vstupního bodu entry v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
           <div class="img-fallback">Snímek obrazovky: screenshots/entry.png</div>
           <figcaption>
@@ -786,8 +855,14 @@
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Vysvětlení kódu: vstupní bod entry()</h4>
+<ol><li>Vlevo je strojový kód (assembler), vpravo dekompilovaný kód v jazyce C.</li><li>Řádek <code>FUN_0040dfe0(FUN_004018b0, ...)</code> volá startovací funkci knihovny C (<code>__libc_start_main</code>).</li><li>První parametr <code>FUN_004018b0</code> je adresa skutečné funkce <strong>main()</strong>. Tím jsme obešli fakt, že malware smazal názvy funkcí.</li></ol>
+</div>
+</div>
 
-        <figure class="evidence">
+        <div class="evidence-explain">
+<figure class="evidence">
           <img class="zoomable" src="screenshots/main.png" alt="Dekompilovaná hlavní funkce main (0x4018b0) v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
           <div class="img-fallback">Snímek obrazovky: screenshots/main.png</div>
           <figcaption>
@@ -795,6 +870,11 @@
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Vysvětlení kódu: hlavní smyčka main()</h4>
+<ol><li><strong>Řádek 113:</strong> volání s textem <code>"kworker/0:1"</code> přejmenuje proces tak, aby v systému vypadal jako běžné vlákno jádra Linuxu.</li><li><strong>Řádek 115:</strong> práce s <code>/proc/self/exe</code> slouží k identifikaci a následnému smazání vlastního souboru z disku.</li><li><strong>Řádek 147:</strong> <code>socket(AF_INET, SOCK_STREAM, 0)</code> otevírá síťový TCP soket.</li><li><strong>Řádky 151–153:</strong> volá se <code>resolve_cnc_addr()</code> (zjištění IP adresy C2) a hned poté <code>connect()</code> (připojení k řídicímu serveru).</li></ol>
+</div>
+</div>
 
         <p>
           <strong>Kryptoanalýza obfuskace (<code>obfuscate</code> na adrese <code>0x40b560</code>):</strong>
@@ -825,7 +905,8 @@
 }</pre>
         </div>
 
-        <figure class="evidence">
+        <div class="evidence-explain">
+<figure class="evidence">
           <img class="zoomable" src="screenshots/obfuscate.png" alt="Dekompilovaná funkce obfuscate a XOR klíč 0x6D53D2C2 v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
           <div class="img-fallback">Snímek obrazovky: screenshots/obfuscate.png</div>
           <figcaption>
@@ -833,13 +914,20 @@
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Vysvětlení kódu: funkce obfuscate() a XOR klíč</h4>
+<ol><li><strong>Vlevo (zeleně):</strong> na adrese <code>0x004ef0f4</code> leží 4 bajty <code>c2 d2 53 6d</code>, tedy 32bitový klíč <code>0x6D53D2C2</code>.</li><li><strong>Vpravo (řádek 11):</strong> proměnná <code>uVar1</code> tento klíč načte.</li><li><strong>Řádky 17–22:</strong> každý bajt skrytého řetězce je postupně xorován se všemi 4 bajty klíče (<code>uVar1</code>, <code>&gt;&gt; 8</code>, <code>&gt;&gt; 16</code>, <code>&gt;&gt; 24</code>).</li><li><strong>Slabina:</strong> protože pořadí XOR nezáleží, všechny 4 operace se sloučí do jediného bajtu <code>0x2E</code>. Každý řetězec tak snadno dešifrujeme.</li></ol>
+</div>
+</div>
 
         <div class="workbench" id="protocolInspector">
           <div class="workbench-head">
-            <span class="workbench-title">INTERAKTIVNÍ INSPEKTOR: 19B C2 HANDSHAKE &amp; XOR DEKODÉR</span>
+            <span class="workbench-title">INTERAKTIVNÍ LABORATOŘ PROTOKOLU C2 &amp; SURICATA</span>
             <div class="seg-controls">
               <button class="seg-btn active" type="button" data-mode="handshake">19B Handshake</button>
-              <button class="seg-btn" type="button" data-mode="xor">XOR Dekodér (0x2E)</button>
+              <button class="seg-btn" type="button" data-mode="xor">Živý XOR Dekodér</button>
+              <button class="seg-btn" type="button" data-mode="attack">attack_parse Paket</button>
+              <button class="seg-btn" type="button" data-mode="suricata">Simulátor Suricata</button>
             </div>
           </div>
           <div id="workbenchBody"></div>
@@ -854,14 +942,20 @@
           a <code>"x86_64"</code>). Příchozí DDoS příkazy parsuje <code>attack_parse</code> (<code>0x4045f0</code>):
         </p>
 
-        <figure class="evidence">
-          <img class="zoomable" src="screenshots/resolve_cnc.png" alt="Funkce resolve_cnc_addr a nulový bajt na 0x4bff81 v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-          <div class="img-fallback">Snímek obrazovky: screenshots/resolve_cnc.png</div>
+        <div class="evidence-explain">
+<figure class="evidence">
+          <img class="zoomable" src="screenshots/resolve_cnc_fun.png" alt="Funkce resolve_cnc_addr a nulový bajt na 0x4bff81 v Ghidra" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/resolve_cnc_fun.png</div>
           <figcaption>
             <span><strong>Obr. 5:</strong> Dekompilovaná funkce <code>resolve_cnc_addr</code> (<code>0x40ac40</code>) s rotací 4 domén a nastavením portu <code>0xb288</code> (<code>34994</code>).</span>
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Vysvětlení kódu: resolve_cnc_addr()</h4>
+<ol><li><strong>Řádky 16–21:</strong> cyklus prochází 4 šifrované C2 domény. Funkce <code>table_unlock_val</code> doménu na chvíli odemkne, přeloží ji přes DNS a <code>FUN_0040b730</code> ji hned zase zamkne (ochrana proti výpisu RAM).</li><li><strong>Řádek 28:</strong> <code>_DAT_004fa902 = 0xb288</code> nastaví cílový C2 port. V síťovém pořadí bajtů (Big-Endian) je <code>0x88b2</code> = <strong>TCP port 34994</strong>.</li><li><strong>Řádky 35–38:</strong> pokud překlad domén selže, bot zkusí záložní adresu.</li></ol>
+</div>
+</div>
 
         <div class="table-box">
           <table>
@@ -923,7 +1017,8 @@
           o TCP spojení (<code>[SYN]</code>) na záložní cíl <code>115.11.111.11:22</code>.
         </p>
 
-        <figure class="evidence">
+        <div class="evidence-explain">
+<figure class="evidence">
           <img class="zoomable" src="screenshots/alpine_psaux.png" alt="Výpis procesů v Alpine Linuxu s maskováním kworker" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
           <div class="img-fallback">Snímek obrazovky: screenshots/alpine_psaux.png</div>
           <figcaption>
@@ -931,6 +1026,11 @@
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Co přesně vidíme ve výpisu ps aux</h4>
+<ul><li><strong>Procesy {kworker/0:1}:</strong> malware se maskuje jako systémové vlákno jádra, aby ho správce při rychlé kontrole přehlédl.</li><li><strong>Jak poznat podvod:</strong> pravá jaderná vlákna mají v tabulce nulovou virtuální paměť (<code>VSZ = 0</code>) a nemají spustitelný soubor. Tento proces má nenulovou paměť a stále ukazuje na smazaný soubor <code>/tmp/bot</code>.</li></ul>
+</div>
+</div>
 
         <div class="table-box">
           <table>
@@ -971,14 +1071,20 @@
           </table>
         </div>
 
-        <figure class="evidence">
-          <img class="zoomable" src="screenshots/wireshark.jpeg" alt="Zachycení DNS dotazů na C2 domény ve Wiresharku" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-          <div class="img-fallback">Snímek obrazovky: screenshots/wireshark.jpeg</div>
+        <div class="evidence-explain">
+<figure class="evidence">
+          <img class="zoomable" src="screenshots/wireshark1.jpeg" alt="Zachycení DNS dotazů na C2 domény ve Wiresharku" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="img-fallback">Snímek obrazovky: screenshots/wireshark1.jpeg</div>
           <figcaption>
             <span><strong>Obr. 7:</strong> Zachycení dešifrovaných DNS dotazů na C2 domény a pokusu o TCP spojení na <code>115.11.111.11:22</code> ve Wiresharku.</span>
             <span class="zoom-hint">[Kliknutím přiblížit]</span>
           </figcaption>
         </figure>
+<div class="explain-card">
+<h4>Jak číst zachycený provoz ve Wiresharku</h4>
+<ol><li><strong>Zelený filtr nahoře:</strong> <code>dns or tcp.port == 34994 or tcp.port == 22</code> skryje běžný šum a ukáže jen komunikaci malwaru.</li><li><strong>Modré řádky (DNS):</strong> VM <code>192.168.100.88</code> posílá přímé dotazy na <code>223.5.5.5</code> a <code>119.29.29.29</code> pro domény <code>djii345fkkier.ccwu.cc</code>, <code>dfweiiidf.cc.cd</code> a <code>yougegpt.eu.org</code>. Sandbox vrací <code>Refused</code>.</li><li><strong>Černý a červený řádek dole (TCP):</strong> po odmítnutí DNS zkusí bot záložní spojení <code>[SYN]</code> na <code>115.11.111.11:22</code>, které hostitel okamžitě ukončí <code>[RST, ACK]</code>.</li></ol>
+</div>
+</div>
 
         <div class="note ok">
           <div class="note-title">Obnova čistého stavu testbedu</div>
@@ -986,40 +1092,12 @@
           <code>virsh snapshot-revert Alpine_3.24_1 clean_base</code>.
         </div>
 
-        <h3 id="mock-c2">3.5 Emulace Mock C2 serveru a pravidla Suricata NIDS</h3>
+        <h3 id="suricata-nids">3.5 Detekční pravidla pro Suricata NIDS a síťová mitigace</h3>
         <p>
-          Pro demonstraci komunikace bota s řídicím serverem byl v jazyce Python vytvořen <strong>Mock C2 server</strong>
-          na rozhraní <code>192.168.100.1:4444</code> (kam <code>iptables DNAT</code> směruje porty <code>34994</code> a
-          <code>22</code>), který ověřuje 19bajtový handshake a odesílá testovací binární příkaz ve formátu
-          <code>attack_parse</code>:
-        </p>
-
-        <div class="code-panel">
-          <div class="code-header">
-            <span>mock_c2.py • Emulace C2 protokolu</span>
-            <button class="code-copy-btn" type="button" onclick="copyCode(this)">Kopírovat</button>
-          </div>
-          <pre>import socket, struct
-
-EXPECTED_MAGIC = b"\x00\x00\x00\x01\xc9\x93\xfb\xa4\xbf\x08\x42\xb3"
-
-with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as srv:
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(("192.168.100.1", 4444))
-    srv.listen(1)
-    conn, addr = srv.accept()
-    with conn:
-        hdr = conn.recv(19)
-        if hdr.startswith(EXPECTED_MAGIC):
-            arch_len = hdr[12]
-            print(f"[+] Autentizovaný bot {addr[0]}, arch={hdr[13:13+arch_len].decode()}")
-            payload = struct.pack("!IBB4sBB", 10, 1, 1, socket.inet_aton("192.168.100.99"), 32, 0)
-            conn.sendall(struct.pack("!H", len(payload) + 2) + payload)</pre>
-        </div>
-
-        <p>
-          Na základě extrahovaných domén i invariantního 12bajtového prefixu registračního handshake byla sestavena
-          detekční pravidla pro <strong>Suricata NIDS</strong>:
+          Na základě staticky rekonstruovaného 12bajtového prefixu registračního handshake (<code>00 00 00 01</code> +
+          8bajtový token forku) i dynamicky potvrzených C2 domén byla sestavena detekční pravidla pro
+          <strong>Suricata NIDS</strong>. Pravidlo na aplikační vrstvě L7 zachytí komunikaci této varianty i v případě,
+          že útočník změní domény přes DDNS.
         </p>
 
         <div class="code-panel">
@@ -1043,6 +1121,12 @@ alert dns $HOME_NET any -&gt; any 53 ( \
     dns.query; content:"mx7stat.duckdns.org"; nocase; \
     classtype:trojan-activity; sid:20261203; rev:1; )</pre>
         </div>
+
+        <p>
+          <strong>Doporučená opatření pro správce sítě:</strong> vynutit používání interního DNS resolveru (blokovat
+          přímé odchozí dotazy UDP/TCP 53 na externí servery jako <code>223.5.5.5</code>), omezit odchozí provoz
+          (<em>egress filtering</em>) ze segmentu IoT/serverů na neznámé TCP porty a nasadit L7 detekci v NIDS.
+        </p>
       </section>
 
       <section class="chapter" id="nazor">
@@ -1056,7 +1140,7 @@ alert dns $HOME_NET any -&gt; any 53 ( \
         <p>
           <strong>Vlastní přínos</strong> spočívá v propojení celého postupu nad čerstvým vzorkem z konce roku 2026:
           vybudování bezpečného sandboxu s lokálním <code>DNAT</code> přesměrováním, kompletní reverzní rekonstrukci
-          C2 protokolu v Ghidře, ověření provozu ve Wiresharku a vytvoření emulačního Mock C2 serveru se signaturami Suricata NIDS.
+          C2 protokolu v Ghidře, ověření provozu ve Wiresharku a návrhu detekčních signatur pro Suricata NIDS (s jasným odlišením toho, co bylo rekonstruováno staticky z kódu a co bylo přímo zachyceno v paketech).
         </p>
       </section>
 
@@ -1066,7 +1150,7 @@ alert dns $HOME_NET any -&gt; any 53 ( \
           V projektu byl vytvořen izolovaný testbed a provedena statická i dynamická analýza reálného vzorku malwaru
           rodiny Mirai. Statická analýza v Ghidře odhalila mechanismy anti-debuggingu, perzistence i kryptografickou
           slabinu v rutině <code>obfuscate</code>, zatímco dynamická analýza ve Wiresharku zachytila všechny čtyři
-          C2 domény v otevřené podobě. Získané poznatky byly využity pro implementaci Mock C2 serveru a návrh
+          C2 domény v otevřené podobě. Získané poznatky byly využity pro rekonstrukci binárního C2 protokolu a návrh
           detekčních pravidel Suricata NIDS.
         </p>
       </section>
@@ -1195,6 +1279,46 @@ alert dns $HOME_NET any -&gt; any 53 ( \
       { idx: '0x07', hex: '57 41 5b 49 4b 49 5e 5a 00 4b 5b 00 41 5c 49', decoded: 'yougegpt.eu.org' }
     ];
 
+    const attackSegments = [
+      { bytes: '00 10', label: 'Offset 0x00 (2 B) • packet_len (Big-Endian)', desc: 'Celková délka paketu včetně hlavičky. Hodnota 0x0000 slouží jako keep-alive Heartbeat (ping).', token: false },
+      { bytes: '00 00 00 3c', label: 'Offset 0x02 (4 B) • duration (60 sekund)', desc: 'Doba trvání DDoS útoku v sekundách (uint32_t, Big-Endian).', token: false },
+      { bytes: '01', label: 'Offset 0x06 (1 B) • vector_id (UDP / SYN / HTTP)', desc: 'Identifikátor útočného vektoru, podle kterého bot vybere funkci z tabulky útoků.', token: true },
+      { bytes: '01', label: 'Offset 0x07 (1 B) • num_targets (N = 1)', desc: 'Počet cílových IPv4 podsítí obsažených v tomto příkazu.', token: false },
+      { bytes: 'c0 a8 64 63 / 20', label: 'Offset 0x08 (N × 5 B) • targets[] (192.168.100.99/32)', desc: '4 bajty IPv4 adresy cíle + 1 bajt CIDR masky podsítě (0x20 = /32).', token: true },
+      { bytes: '00', label: 'Offset 0x0D (TLV) • options[]', desc: 'Volitelné parametry útoku ve formátu Type-Length-Value (cílový port, velikost payloadu, TCP příznaky).', token: false }
+    ];
+
+    const suricataScenarios = [
+      {
+        name: '1. Běžný DNS dotaz (vsb.cz)',
+        packet: 'UDP 192.168.100.88:51234 -> 192.168.100.1:53 | DNS Query A vsb.cz',
+        verdict: 'pass',
+        rule: 'Žádná shoda (PASS)',
+        detail: 'Legitimní dotaz směřuje na lokální resolver a doména není v seznamu IOC.'
+      },
+      {
+        name: '2. Mirai DNS dotaz (223.5.5.5)',
+        packet: 'UDP 192.168.100.88:49102 -> 223.5.5.5:53 | DNS Query A djii345fkkier.ccwu.cc',
+        verdict: 'alert',
+        rule: 'ALERT sid:20261202 (MALWARE-CNC Mirai C2 Domain Query)',
+        detail: 'Shoda na poli dns.query ("djii345fkkier.ccwu.cc"). Navíc bot obchází lokální DNS a ptá se přímo 223.5.5.5.'
+      },
+      {
+        name: '3. Mirai 19B Handshake (TCP :34994)',
+        packet: 'TCP 192.168.100.88:43110 -> C2:34994 | Payload: 00 00 00 01 c9 93 fb a4 bf 08 42 b3 06 "x86_64"',
+        verdict: 'alert',
+        rule: 'ALERT sid:20261201 (MALWARE-CNC Linux.Mirai Variant Registration Handshake)',
+        detail: 'Shoda prvních 12 bajtů (depth:12) a velikosti paketu dsize:13<>32. Spolehlivý L7 podpis.'
+      },
+      {
+        name: '4. Nová DDNS doména + stejný handshake',
+        packet: 'TCP 192.168.100.88:43118 -> novy-c2.example:34994 | Payload: 00 00 00 01 c9 93 fb a4 bf 08 42 b3 06 "x86_64"',
+        verdict: 'alert',
+        rule: 'ALERT sid:20261201 (zachyceno i přes změnu domény!)',
+        detail: 'DNS pravidla na staré domény nezaberou, ale 12bajtový prefix handshake zůstává v binárce stejný — proto je odolnější.'
+      }
+    ];
+
     function renderHandshake() {
       let html = '<div class="byte-strip">';
       handshakeSegments.forEach((seg, i) => {
@@ -1202,7 +1326,6 @@ alert dns $HOME_NET any -&gt; any 53 ( \
       });
       html += '</div><div class="inspector-readout" id="hsReadout"></div>';
       workbenchBody.innerHTML = html;
-
       const readout = document.getElementById('hsReadout');
       const cells = workbenchBody.querySelectorAll('.byte-cell');
       function selectSeg(idx) {
@@ -1219,30 +1342,121 @@ alert dns $HOME_NET any -&gt; any 53 ( \
       xorEntries.forEach((item, i) => {
         html += `<button type="button" class="byte-cell ${i === 0 ? 'selected' : ''}" data-idx="${i}">Index ${item.idx}</button>`;
       });
-      html += '</div><div class="inspector-readout" id="xorReadout"></div>';
+      html += '</div>';
+      html += `<div class="live-grid">
+        <div class="live-field">
+          <label for="xorKeyIn">32bitový klíč (HEX, např. 6D53D2C2)</label>
+          <input id="xorKeyIn" class="live-input" value="6D53D2C2" maxlength="8" />
+        </div>
+        <div class="live-field">
+          <label for="xorHexIn">Vstupní bajty (HEX oddělené mezerou)</label>
+          <input id="xorHexIn" class="live-input" value="${xorEntries[0].hex}" />
+        </div>
+      </div>
+      <div class="inspector-readout" id="xorReadout"></div>`;
       workbenchBody.innerHTML = html;
 
+      const keyIn = document.getElementById('xorKeyIn');
+      const hexIn = document.getElementById('xorHexIn');
       const readout = document.getElementById('xorReadout');
       const cells = workbenchBody.querySelectorAll('.byte-cell');
-      function selectXor(idx) {
-        cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
-        const item = xorEntries[idx];
-        readout.innerHTML = `<strong>Šifrovaná data (.rodata):</strong> <code>${item.hex}</code><br><strong>Operace:</strong> <code>byte ^ 0x6D53D2C2</code> (efektivní klíč <code>0x2E</code>) &rarr; <code>${item.decoded}</code>`;
+
+      function computeXor() {
+        const cleanKey = keyIn.value.replace(/[^0-9a-fA-F]/g, '').padStart(8, '0').slice(0, 8);
+        const k = parseInt(cleanKey, 16) >>> 0;
+        const b0 = k & 0xff, b1 = (k >>> 8) & 0xff, b2 = (k >>> 16) & 0xff, b3 = (k >>> 24) & 0xff;
+        const keff = b0 ^ b1 ^ b2 ^ b3;
+        const bytes = hexIn.value.trim().split(/\s+/).filter(Boolean).map(h => parseInt(h, 16)).filter(n => !Number.isNaN(n));
+        const decoded = bytes.map(b => {
+          const v = b ^ keff;
+          return (v >= 32 && v <= 126) ? String.fromCharCode(v) : '.';
+        }).join('');
+        const hx = n => '0x' + n.toString(16).toUpperCase().padStart(2, '0');
+        readout.innerHTML = `<strong>Redukce klíče:</strong> <code>${hx(b0)} ^ ${hx(b1)} ^ ${hx(b2)} ^ ${hx(b3)} = ${hx(keff)}</code><br><strong>Dešifrovaný řetězec:</strong> <code>${decoded || '(zadej platné HEX bajty)'}</code>`;
       }
-      cells.forEach(cell => cell.addEventListener('click', () => selectXor(Number(cell.dataset.idx))));
-      selectXor(0);
+
+      cells.forEach(cell => cell.addEventListener('click', () => {
+        const idx = Number(cell.dataset.idx);
+        cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
+        keyIn.value = '6D53D2C2';
+        hexIn.value = xorEntries[idx].hex;
+        computeXor();
+      }));
+      keyIn.addEventListener('input', computeXor);
+      hexIn.addEventListener('input', computeXor);
+      computeXor();
+    }
+
+    function renderAttack() {
+      let html = '<div class="byte-strip">';
+      attackSegments.forEach((seg, i) => {
+        html += `<button type="button" class="byte-cell ${seg.token ? 'token' : ''} ${i === 0 ? 'selected' : ''}" data-idx="${i}">${seg.bytes}</button>`;
+      });
+      html += '</div><div class="inspector-readout" id="atkReadout"></div>';
+      workbenchBody.innerHTML = html;
+      const readout = document.getElementById('atkReadout');
+      const cells = workbenchBody.querySelectorAll('.byte-cell');
+      function selectAtk(idx) {
+        cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
+        const s = attackSegments[idx];
+        readout.innerHTML = `<strong>${s.label}</strong><br>${s.desc}`;
+      }
+      cells.forEach(cell => cell.addEventListener('click', () => selectAtk(Number(cell.dataset.idx))));
+      selectAtk(0);
+    }
+
+    function renderSuricata() {
+      let html = '<div class="byte-strip">';
+      suricataScenarios.forEach((sc, i) => {
+        html += `<button type="button" class="byte-cell ${i === 0 ? 'selected' : ''}" data-idx="${i}">${sc.name}</button>`;
+      });
+      html += '</div><div class="inspector-readout" id="surReadout"></div>';
+      workbenchBody.innerHTML = html;
+      const readout = document.getElementById('surReadout');
+      const cells = workbenchBody.querySelectorAll('.byte-cell');
+      function selectSc(idx) {
+        cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
+        const sc = suricataScenarios[idx];
+        const badge = sc.verdict === 'alert'
+          ? '<span class="sim-badge alert">ALERT</span>'
+          : '<span class="sim-badge pass">PASS</span>';
+        readout.innerHTML = `<div>${badge}<strong>${sc.rule}</strong></div><div style="margin:0.35rem 0;"><code>${sc.packet}</code></div><div>${sc.detail}</div>`;
+      }
+      cells.forEach(cell => cell.addEventListener('click', () => selectSc(Number(cell.dataset.idx))));
+      selectSc(0);
     }
 
     modeBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         modeBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if (btn.dataset.mode === 'handshake') renderHandshake();
-        else renderXor();
+        const m = btn.dataset.mode;
+        if (m === 'handshake') renderHandshake();
+        else if (m === 'xor') renderXor();
+        else if (m === 'attack') renderAttack();
+        else renderSuricata();
       });
     });
 
     renderHandshake();
+
+    const sandboxSteps = [
+      { title: '1. Izolovaná síť virbr-mal (bez přístupu ven)', cmd: 'virsh net-start malware-net && firewall-cmd --zone=malware-sandbox --set-target=DROP', desc: 'Virtuální most 192.168.100.0/24 nemá nastavené směrování <forward>. Žádný paket z VM nemůže uniknout do sítě fakulty ani do internetu.' },
+      { title: '2. Spuštění vzorku v Alpine_3.24_1', cmd: 'chmod +x /tmp/bot && /tmp/bot && ps aux', desc: 'Po spuštění vzorek provede kontrolu TracerPid, přejmenuje se na jaderné vlákno {kworker/0:1}, smaže soubor /tmp/bot a pokusí se přeložit C2 domény.' },
+      { title: '3. Přesměrování DNAT a odposlech ve Wiresharku', cmd: 'iptables -t nat -A PREROUTING -i virbr-mal -p udp --dport 53 -j DNAT --to 192.168.100.1:53', desc: 'Protože malware obchází /etc/resolv.conf a posílá dotazy přímo na 223.5.5.5 a 119.29.29.29, lokální DNAT umožní provoz bezpečně zachytit v .pcap.' },
+      { title: '4. Okamžitý návrat do čistého stavu', cmd: 'virsh destroy Alpine_3.24_1 && virsh snapshot-revert Alpine_3.24_1 clean_base', desc: 'Po uložení záznamu z Wiresharku vrátí snapshot disk i operační paměť virtuálního stroje zpět do čistého výchozího stavu.' }
+    ];
+    const stepperOut = document.getElementById('stepperOut');
+    const stepPills = document.querySelectorAll('#stepperBar .step-pill');
+    if (stepperOut && stepPills.length) {
+      function selectStep(i) {
+        stepPills.forEach((p, idx) => p.classList.toggle('active', idx === i));
+        const st = sandboxSteps[i];
+        stepperOut.innerHTML = `<strong>${st.title}</strong><br><div style="margin:0.3rem 0;"><code>${st.cmd}</code></div>${st.desc}`;
+      }
+      stepPills.forEach(p => p.addEventListener('click', () => selectStep(Number(p.dataset.step))));
+      selectStep(0);
+    }
   </script>
 </body>
 </html>

@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prezentace ZBK • Reverzní analýza a monitorování síťové komunikace C2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f6f3;
+      --surface: #ffffff;
+      --subtle: #eceff4;
+      --border: #cfd6e2;
+      --border-strong: #aeb7c7;
+      --ink: #111318;
+      --secondary: #262b36;
+      --muted: #525c70;
+      --accent: #1d4ed8;
+      --accent-bg: #eff6ff;
+      --danger: #991b1b;
+      --danger-bg: #fef2f2;
+      --ok: #14532d;
+      --ok-bg: #dcfce7;
+      --ok-border: #15803d;
+      --font-sans: 'IBM Plex Sans', sans-serif;
+      --font-serif: 'IBM Plex Serif', Georgia, serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #181b22;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .deck {
+      width: min(97vw, 1360px);
+      height: min(93vh, 780px);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 1.9rem 2.7rem 1.3rem;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+
+    .slide.active { display: flex; }
+
+    .slide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .slide-top .tag { color: var(--accent); font-weight: 700; }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: 2.5rem;
+      line-height: 1.18;
+      color: var(--ink);
+      margin-bottom: 0.7rem;
+    }
+
+    h2 {
+      font-size: 1.66rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 0.1rem;
+    }
+
+    .lead { font-size: 1.14rem; color: var(--secondary); max-width: 980px; line-height: 1.55; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.35rem;
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.15rem;
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-2-wide {
+      display: grid;
+      grid-template-columns: 0.96fr 1.04fr;
+      gap: 1.35rem;
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.15rem 1.35rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .card.grow { flex: 1; }
+
+    .card h3 {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      padding-bottom: 0.42rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card p {
+      font-size: 1.06rem;
+      color: var(--secondary);
+      line-height: 1.55;
+    }
+
+    .card-footer-note {
+      margin-top: auto;
+      padding: 0.62rem 0.85rem;
+      background: var(--subtle);
+      border-left: 4px solid var(--accent);
+      border-radius: 4px;
+      font-size: 0.98rem;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    .card-footer-note.ok {
+      background: var(--ok-bg);
+      border-left-color: var(--ok-border);
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    ul {
+      margin-left: 1.25rem;
+      color: var(--secondary);
+      font-size: 1.08rem;
+      line-height: 1.54;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      flex: 1;
+      padding: 0.2rem 0;
+    }
+
+    li { margin-bottom: 0.25rem; }
+    strong { color: var(--ink); font-weight: 700; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      font-weight: 600;
+      background: var(--subtle);
+      padding: 0.08rem 0.34rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .diagram-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.9rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .diagram-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      margin: auto 0;
+    }
+
+    .diagram-label {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.42rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .code-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.2rem;
+      font-family: var(--font-mono);
+      font-size: 0.93rem;
+      line-height: 1.52;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .code-box-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .code-lines-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      flex: 1;
+    }
+
+    .code-line {
+      padding: 0.16rem 0.48rem;
+      border-radius: 3px;
+      white-space: pre-wrap;
+    }
+
+    .code-line.hl-xor {
+      background: var(--danger-bg);
+      border-left: 4px solid var(--danger);
+      font-weight: 600;
+    }
+
+    .code-line.hl-c2 {
+      background: var(--accent-bg);
+      border-left: 4px solid var(--accent);
+      font-weight: 600;
+    }
+
+    .code-line.hl-ok {
+      background: var(--ok-bg);
+      border-left: 4px solid var(--ok-border);
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .shot {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+    }
+
+    .shot img {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      object-fit: contain;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .shot span {
+      display: block;
+      margin-top: 0.42rem;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+
+    th, td {
+      padding: 0.55rem 0.78rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      background: var(--subtle);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--secondary);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.95rem;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.85rem 1.05rem;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 1.28rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 0.16rem;
+    }
+
+    .kpi-lbl { font-size: 0.88rem; color: var(--secondary); }
+
+    .slide-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 10px;
+      right: 20px;
+      display: flex;
+      gap: 0.45rem;
+      z-index: 20;
+    }
+
+    .ctrl-btn {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      padding: 0.36rem 0.72rem;
+      background: #2a2f3a;
+      color: #f1f5f9;
+      border: 1px solid #404756;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:hover { background: #383f4d; }
+
+    @media print {
+      body { background: #fff; height: auto; display: block; overflow: visible; }
+      .deck { width: 100%; height: auto; box-shadow: none; border: none; }
+      .slide { display: flex !important; page-break-after: always; height: 100vh; }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div class="slide-top">
+        <span class="tag">FEI VŠB-TU OSTRAVA • ZBK (2026)</span>
+        <span>SEMESTRÁLNÍ PROJEKT</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; justify-content:space-between; flex:1; gap:0.95rem; padding: 0.3rem 0;">
+        <div>
+          <div style="font-family: var(--font-mono); color: var(--accent); font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem;">
+            KATEDRA TELEKOMUNIKAČNÍ TECHNIKY • ZÁKLADY BEZPEČNOSTI V KOMUNIKACÍCH
+          </div>
+          <h1>Reverzní analýza a monitorování síťové komunikace C2 vybraného Linuxového malwaru</h1>
+          <p class="lead">
+            Kompletní postup od izolace vzorku rodiny Mirai v QEMU/KVM přes dekompilaci C2 protokolu v Ghidře
+            a zachycení paketů ve Wiresharku až po emulaci Mock C2 a detekci v Suricata NIDS.
+          </p>
+        </div>
+
+        <div class="diagram-box" style="padding: 0.95rem 1.2rem;">
+          <div class="diagram-label">Postup řešení projektu (End-to-End Workflow)</div>
+          <svg viewBox="0 0 1120 125" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+              </marker>
+            </defs>
+            <rect x="8" y="14" width="245" height="92" rx="6" fill="#eceff4" stroke="#aeb7c7" stroke-width="1.3"/>
+            <text x="22" y="38" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">01 // TRIAGE &amp; SANDBOX</text>
+            <text x="22" y="60" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="700" fill="#111318">Izolovaný testbed KVM</text>
+            <text x="22" y="80" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">Most virbr-mal + Alpine VM</text>
+            <text x="22" y="96" font-family="IBM Plex Mono, monospace" font-size="11" fill="#14532d" font-weight="700">snapshot: clean_base</text>
+
+            <line x1="255" y1="60" x2="288" y2="60" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#arr1)"/>
+
+            <rect x="294" y="14" width="245" height="92" rx="6" fill="#eceff4" stroke="#aeb7c7" stroke-width="1.3"/>
+            <text x="308" y="38" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">02 // STATICKÁ ANALÝZA</text>
+            <text x="308" y="60" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="700" fill="#111318">Reverzní inženýrství Ghidra</text>
+            <text x="308" y="80" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">main (0x4018b0), kworker, XOR</text>
+            <text x="308" y="96" font-family="IBM Plex Mono, monospace" font-size="11" fill="#991b1b" font-weight="700">klíč 0x6D53D2C2 -&gt; 0x2E</text>
+
+            <line x1="541" y1="60" x2="574" y2="60" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#arr1)"/>
+
+            <rect x="580" y="14" width="245" height="92" rx="6" fill="#eceff4" stroke="#aeb7c7" stroke-width="1.3"/>
+            <text x="594" y="38" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">03 // DYNAMICKÁ ANALÝZA</text>
+            <text x="594" y="60" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="700" fill="#111318">Odposlech ve Wiresharku</text>
+            <text x="594" y="80" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">Přesměrování DNAT na hostitele</text>
+            <text x="594" y="96" font-family="IBM Plex Mono, monospace" font-size="11" fill="#14532d" font-weight="700">4 C2 domény + TCP 34994</text>
+
+            <line x1="827" y1="60" x2="860" y2="60" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#arr1)"/>
+
+            <rect x="866" y="14" width="245" height="92" rx="6" fill="#eceff4" stroke="#aeb7c7" stroke-width="1.3"/>
+            <text x="880" y="38" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">04 // EMULACE &amp; OBRANA</text>
+            <text x="880" y="60" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="700" fill="#111318">Mock C2 &amp; Suricata NIDS</text>
+            <text x="880" y="80" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">Ověření 19B handshake bota</text>
+            <text x="880" y="96" font-family="IBM Plex Mono, monospace" font-size="11" fill="#1d4ed8" font-weight="700">L7 detekční signatury</text>
+          </svg>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-val">x86-64 ELF</div>
+            <div class="kpi-lbl">Staticky linkovaný vzorek (994 kB)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">0x2E (XOR)</div>
+            <div class="kpi-lbl">Efektivní klíč z 0x6D53D2C2</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">TCP 34994</div>
+            <div class="kpi-lbl">C2 port (0xb288) + 19B handshake</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">4 C2 domény</div>
+            <div class="kpi-lbl">Zachyceny v DNS přes 223.5.5.5</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Autor: <strong>Shynggys Sairankhan</strong> | Vyučující: Ing. Filip Řezáč, Ph.D.</span>
+        <span>2. prosince 2026 • 1 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">01 // KONTEXT A SÍŤOVÁ BEZPEČNOST</span>
+        <span>CO JE COMMAND &amp; CONTROL (C2)</span>
+      </div>
+      <h2>Co je C2 infrastruktura a jak funguje řízení botnetu</h2>
+      <div class="grid-2-wide">
+        <div class="card">
+          <h3>Princip a význam C2 pro správce sítě</h3>
+          <ul>
+            <li><strong>Command &amp; Control (C2):</strong> řídicí kanál, přes který útočník (<em>botmaster</em>) ovládá napadené uzly a zadává cíle útoků.</li>
+            <li><strong>Odchozí spojení (Egress):</strong> bot otevírá spojení ven a obchází tím NAT domácích i firemních routerů.</li>
+            <li><strong>Typy architektury:</strong> centralizovaná (Client–Server přes DNS/IP, typická pro Mirai), P2P a krytá (DNS/HTTPS).</li>
+            <li><strong>Obrana sítě:</strong> znalost protokolu umožní blokování na firewallu (L3/L4) i detekci handshake v NIDS (L7).</li>
+          </ul>
+          <div class="card-footer-note ok">
+            Bez aktivního C2 kanálu je infikované zařízení pasivní a neprovádí koordinované útoky.
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <div class="diagram-label">Vrstvy C2 komunikace a kontrolní body obrany</div>
+          <svg viewBox="0 0 560 405" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="a-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+              </marker>
+              <marker id="a-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#991b1b"/>
+              </marker>
+            </defs>
+
+            <rect x="16" y="10" width="215" height="72" rx="6" fill="#fee2e2" stroke="#991b1b" stroke-width="1.6"/>
+            <text x="30" y="35" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#991b1b">ÚTOČNÍK (BOTMASTER)</text>
+            <text x="30" y="57" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="500" fill="#111318">Zadává DDoS příkazy a cíle</text>
+
+            <rect x="305" y="10" width="239" height="72" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+            <text x="319" y="35" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">C2 SERVER (TCP :34994)</text>
+            <text x="319" y="57" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="500" fill="#111318">Autentizace botů &amp; distribuce úloh</text>
+
+            <line x1="231" y1="46" x2="299" y2="46" stroke="#991b1b" stroke-width="2.2" marker-end="url(#a-red)"/>
+
+            <line x1="424" y1="138" x2="424" y2="88" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#a-blue)"/>
+            <text x="434" y="117" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="700" fill="#1d4ed8">Egress TCP :34994</text>
+
+            <rect x="16" y="138" width="528" height="96" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.8"/>
+            <text x="32" y="164" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#14532d">PERIMETR SÍTĚ: FIREWALL + SURICATA NIDS</text>
+            <text x="32" y="188" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="500" fill="#111318">• Blokování DNS dotazů mimo lokální resolver (UDP 53 na 223.5.5.5)</text>
+            <text x="32" y="211" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="500" fill="#111318">• L7 inspekce odchozího TCP handshake (00 00 00 01 + token forku)</text>
+
+            <line x1="98" y1="284" x2="98" y2="240" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#a-blue)"/>
+            <line x1="280" y1="284" x2="280" y2="240" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#a-blue)"/>
+            <line x1="462" y1="284" x2="462" y2="240" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#a-blue)"/>
+
+            <rect x="16" y="286" width="164" height="104" rx="6" fill="#ffffff" stroke="#aeb7c7" stroke-width="1.4"/>
+            <text x="30" y="312" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">IoT Router</text>
+            <text x="30" y="334" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#262b36">MIPS / ARM</text>
+            <text x="30" y="366" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1d4ed8">1. DNS A dotaz</text>
+
+            <rect x="198" y="286" width="164" height="104" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+            <text x="212" y="312" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">Linux Server (VZOREK)</text>
+            <text x="212" y="334" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="500" fill="#111318">x86-64 (kworker/0:1)</text>
+            <text x="212" y="366" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1d4ed8">2. 19B TCP Handshake</text>
+
+            <rect x="380" y="286" width="164" height="104" rx="6" fill="#ffffff" stroke="#aeb7c7" stroke-width="1.4"/>
+            <text x="394" y="312" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">IP Kamera / DVR</text>
+            <text x="394" y="334" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#262b36">ARMv7</text>
+            <text x="394" y="366" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1d4ed8">3. Heartbeat 0x0000</text>
+          </svg>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Základní koncepty řízení botnetů z pohledu síťového administrátora</span>
+        <span>2 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">02 // VÝBĚR CÍLOVÉHO MALWARU</span>
+        <span>LINUXOVÉ BOTNETY A RODINA MIRAI</span>
+      </div>
+      <h2>Přehled Linuxového malwaru a proč právě rodina Mirai</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Hlavní hrozby na Linuxu a volba Mirai</h3>
+          <ul>
+            <li><strong>Typy Linux malwaru:</strong> IoT/DDoS botnety (<em>Mirai, Gafgyt</em>), cryptominery (<em>XMRig</em>) a ransomware.</li>
+            <li><strong>Rodina Mirai:</strong> od úniku kódu (2016) tvoří stovky variant základ DDoS botnetů.</li>
+            <li><strong>Binární TCP protokol:</strong> kompaktní rámce s menší režií než starší textový IRC protokol.</li>
+            <li><strong>Statické multiplatformní ELF:</strong> běží na <code>x86-64</code>, <code>ARM</code> i <code>MIPS</code> bez externích knihoven.</li>
+          </ul>
+          <div class="card-footer-note">
+            Na jediném vzorku lze ukázat celý postup od ELF hlaviček po signatury NIDS.
+          </div>
+        </div>
+
+        <div class="col-stack">
+          <div class="diagram-box" style="flex: 1;">
+            <div class="diagram-label">Struktura analyzovaného ELF vzorku (celkem 994 056 bajtů)</div>
+            <svg viewBox="0 0 540 185" xmlns="http://www.w3.org/2000/svg">
+              <rect x="16" y="14" width="395" height="38" rx="4" fill="#1d4ed8"/>
+              <text x="26" y="38" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#ffffff">.text (772 kB / 77.7%) — glibc + kód bota</text>
+
+              <rect x="415" y="14" width="66" height="38" rx="4" fill="#15803d"/>
+              <text x="421" y="38" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#ffffff">.rodata</text>
+
+              <rect x="485" y="14" width="39" height="38" rx="4" fill="#991b1b"/>
+              <text x="490" y="38" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="700" fill="#ffffff">.data</text>
+
+              <rect x="16" y="74" width="13" height="13" rx="2" fill="#1d4ed8"/>
+              <text x="36" y="85" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#111318"><tspan font-weight="700">.text (0x401200):</tspan> ~90 % statická glibc, ~10 % logika Mirai (0x4018b0–0x40bxxx)</text>
+
+              <rect x="16" y="108" width="13" height="13" rx="2" fill="#15803d"/>
+              <text x="36" y="119" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#111318"><tspan font-weight="700">.rodata (0x4be000):</tspan> řetězce TracerPid, kworker, cron.d a šifrované C2 domény</text>
+
+              <rect x="16" y="142" width="13" height="13" rx="2" fill="#991b1b"/>
+              <text x="36" y="153" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#111318"><tspan font-weight="700">.data (0x4ef0e0):</tspan> 32bitový XOR klíč 0x6D53D2C2 (0x4ef0f4) a deskriptory soketů</text>
+            </svg>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Vlastnost</th>
+                <th>Gafgyt / Bashlite</th>
+                <th>Analyzovaný Mirai (2026)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Protokol C2</strong></td>
+                <td>Textový (IRC příkazy)</td>
+                <td>Binární TCP + 19B Handshake</td>
+              </tr>
+              <tr>
+                <td><strong>DNS překlad</strong></td>
+                <td>Systémový <code>getaddrinfo()</code></td>
+                <td>Vlastní UDP klient (<code>223.5.5.5</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Obfuskace</strong></td>
+                <td>Často v otevřeném textu</td>
+                <td>XOR klíč <code>0x6D53D2C2</code> (<code>0x2E</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Srovnání architektur Linuxových botnetů a rozložení sekcí zkoumaného ELF souboru</span>
+        <span>3 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">03 // IDENTIFIKACE VZORKU</span>
+        <span>STATICKÁ INSPEKCE ELF HLAVIČEK</span>
+      </div>
+      <h2>Charakteristika analyzovaného vzorku z MalwareBazaar</h2>
+      <div class="grid-2-wide">
+        <div class="col-stack">
+          <div class="card">
+            <h3>Parametry binárního souboru</h3>
+            <ul>
+              <li><strong>Zdroj:</strong> MalwareBazaar (honeypot, 30. 11. 2026)</li>
+              <li><strong>SHA-256:</strong> <code>f599eb757c966e51...cef044c</code></li>
+              <li><strong>Formát:</strong> <code>ELF 64-bit LSB, x86-64</code> (994 kB)</li>
+              <li><strong>Linkování:</strong> <code>statically linked, stripped</code> (bez UPX)</li>
+            </ul>
+          </div>
+
+          <div class="diagram-box" style="flex:1;">
+            <div class="diagram-label">Nalezení main() ve stripped ELF souboru</div>
+            <svg viewBox="0 0 460 155" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="a-b2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+                </marker>
+              </defs>
+              <rect x="10" y="14" width="130" height="62" rx="5" fill="#eceff4" stroke="#aeb7c7"/>
+              <text x="20" y="36" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">ELF Header</text>
+              <text x="20" y="56" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1d4ed8">e_entry: 0x4021f0</text>
+
+              <line x1="140" y1="45" x2="164" y2="45" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#a-b2)"/>
+
+              <rect x="170" y="14" width="135" height="62" rx="5" fill="#eceff4" stroke="#aeb7c7"/>
+              <text x="180" y="36" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">_start (entry)</text>
+              <text x="180" y="56" font-family="IBM Plex Mono, monospace" font-size="11" fill="#262b36">MOV RDI, 0x4018b0</text>
+
+              <line x1="305" y1="45" x2="329" y2="45" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#a-b2)"/>
+
+              <rect x="335" y="14" width="115" height="62" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+              <text x="345" y="36" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">main()</text>
+              <text x="345" y="56" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#111318">0x4018b0</text>
+
+              <text x="12" y="106" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">V Linux x86-64 ABI předává <tspan font-family="IBM Plex Mono, monospace" font-size="11.5">_start</tspan> adresu funkce <tspan font-family="IBM Plex Mono, monospace" font-size="11.5">main</tspan></text>
+              <text x="12" y="128" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">v registru <tspan font-family="IBM Plex Mono, monospace" font-size="11.5">RDI</tspan> do <tspan font-family="IBM Plex Mono, monospace" font-size="11.5">__libc_start_main</tspan> (<tspan font-family="IBM Plex Mono, monospace" font-size="11.5">FUN_0040dfe0</tspan>).</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="shot">
+          <img src="screenshots/Readelf.png" alt="readelf -h" />
+          <span>Výpis hlavičky ELF (readelf -h): ELF64 x86-64, Entry point address 0x4021f0</span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Prvotní triage vzorku a lokalizace vstupního bodu uživatelského kódu</span>
+        <span>4 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">04 // IZOLOVANÝ TESTBED</span>
+        <span>BEZPEČNÉ SPUŠTĚNÍ ŽIVÉHO MALWARU</span>
+      </div>
+      <h2>Architektura sandboxu (QEMU/KVM + Alpine Linux + DNAT)</h2>
+      <div class="col-stack" style="flex:1;">
+        <div class="diagram-box" style="flex:1; padding: 0.9rem 1.2rem;">
+          <div class="diagram-label">Topologie izolované virtuální sítě virbr-mal (192.168.100.0/24)</div>
+          <svg viewBox="0 0 1120 275" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="ar-bl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+              </marker>
+              <marker id="ar-gr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+              </marker>
+            </defs>
+
+            <rect x="12" y="10" width="640" height="252" rx="7" fill="#ffffff" stroke="#aeb7c7" stroke-width="1.5"/>
+            <text x="28" y="35" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="700" fill="#111318">HOSTITEL: EndeavourOS (192.168.100.1)</text>
+            <text x="28" y="54" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#525c70">Zóna firewalld: malware-sandbox (výchozí politika DROP)</text>
+
+            <rect x="28" y="72" width="285" height="68" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+            <text x="42" y="96" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#1d4ed8">Wireshark Capture</text>
+            <text x="42" y="116" font-family="IBM Plex Sans, sans-serif" font-size="11.5" fill="#111318">Odposlech rozhraní virbr-mal (.pcap)</text>
+            <text x="42" y="132" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#262b36">Filtr: dns or tcp.port == 34994 or tcp.port == 22</text>
+
+            <rect x="335" y="72" width="300" height="68" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+            <text x="349" y="96" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#14532d">iptables DNAT + Mock C2 (:4444)</text>
+            <text x="349" y="116" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#111318">UDP 53 (223.5.5.5) -&gt; 192.168.100.1:53</text>
+            <text x="349" y="132" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#111318">TCP 34994, 22      -&gt; 192.168.100.1:4444</text>
+
+            <rect x="28" y="172" width="607" height="72" rx="5" fill="#eceff4" stroke="#1d4ed8" stroke-width="1.5"/>
+            <text x="44" y="198" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="700" fill="#1d4ed8">VIRTUÁLNÍ MOST: virbr-mal (192.168.100.0/24)</text>
+            <text x="44" y="218" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Definováno v libvirt bez &lt;forward&gt; • Nulové směrování na fyzické karty hostitele</text>
+            <text x="44" y="235" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#14532d">Obnova po testu: virsh snapshot-revert Alpine_3.24_1 clean_base</text>
+
+            <rect x="715" y="10" width="390" height="92" rx="7" fill="#fee2e2" stroke="#991b1b" stroke-width="1.6"/>
+            <text x="735" y="38" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="700" fill="#991b1b">VNĚJŠÍ SÍŤ / INTERNET / SÍŤ FAKULTY</text>
+            <text x="735" y="60" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Cíle malwaru: 223.5.5.5, 119.29.29.29, 115.11.111.11</text>
+            <text x="735" y="84" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#991b1b">[ÚPLNĚ IZOLOVÁNO – ŽÁDNÝ FORWARD]</text>
+
+            <rect x="715" y="130" width="390" height="132" rx="7" fill="#ffffff" stroke="#111318" stroke-width="1.5"/>
+            <text x="735" y="156" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="700" fill="#111318">QEMU/KVM VM: Alpine_3.24_1</text>
+            <text x="735" y="176" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="#1d4ed8">IP: 192.168.100.88/24 • GW: 192.168.100.1</text>
+            <text x="735" y="198" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#262b36">• Referenční snímek disku a RAM: clean_base</text>
+            <text x="735" y="218" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#262b36">• Spuštění vzorku /tmp/bot -&gt; maskování {kworker/0:1}</text>
+            <text x="735" y="238" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#262b36">• Veškerý odchozí provoz končí na hostiteli .100.1</text>
+
+            <line x1="715" y1="208" x2="641" y2="208" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#ar-bl)"/>
+            <line x1="170" y1="172" x2="170" y2="145" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ar-bl)"/>
+            <line x1="485" y1="172" x2="485" y2="145" stroke="#15803d" stroke-width="1.8" marker-end="url(#ar-gr)"/>
+          </svg>
+        </div>
+
+        <div class="grid-3" style="flex: 0 0 auto;">
+          <div class="card" style="padding: 0.8rem 1.05rem;">
+            <h3>1. Izolace L2/L3</h3>
+            <p style="font-size:0.95rem;">Virtuální most bez NAT směrování zabraňuje úniku útočných paketů ven.</p>
+          </div>
+          <div class="card" style="padding: 0.8rem 1.05rem;">
+            <h3>2. Zachycení DNS (DNAT)</h3>
+            <p style="font-size:0.95rem;">Přesměrování UDP 53 odhalí domény i přes obcházení <code>/etc/resolv.conf</code>.</p>
+          </div>
+          <div class="card" style="padding: 0.8rem 1.05rem;">
+            <h3>3. Deterministický reset</h3>
+            <p style="font-size:0.95rem;"><code>virsh snapshot-revert</code> vrátí čistý stav disku i paměti do 2 sekund.</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Bezpečná metodika dynamické analýzy bez rizika kompromitace hostitele</span>
+        <span>5 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">05 // STATICKÁ ANALÝZA (GHIDRA)</span>
+        <span>ANTI-DEBUGGING, MASKOVÁNÍ A PERZISTENCE</span>
+      </div>
+      <h2>Chování vzorku po spuštění (<code>main</code> na <code>0x4018b0</code>)</h2>
+      <div class="grid-2-wide">
+        <div class="col-stack">
+          <div class="diagram-box">
+            <div class="diagram-label">Sekvence inicializace malwaru po startu</div>
+            <svg viewBox="0 0 470 235" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="ar-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+                </marker>
+              </defs>
+              <rect x="12" y="8" width="446" height="44" rx="5" fill="#fee2e2" stroke="#991b1b" stroke-width="1.3"/>
+              <text x="24" y="27" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#991b1b">1. Anti-Debugging (/proc/self/status)</text>
+              <text x="24" y="43" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Kontrola TracerPid != 0 (detekce gdb/strace) + zachycení SIGTRAP</text>
+
+              <line x1="235" y1="52" x2="235" y2="66" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ar-d)"/>
+
+              <rect x="12" y="70" width="446" height="44" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.3"/>
+              <text x="24" y="89" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">2. Maskování a samo-odstranění</text>
+              <text x="24" y="105" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">prctl(PR_SET_NAME, "kworker/0:1") + fork() + unlink("/tmp/bot")</text>
+
+              <line x1="235" y1="114" x2="235" y2="128" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ar-d)"/>
+
+              <rect x="12" y="132" width="446" height="44" rx="5" fill="#eceff4" stroke="#aeb7c7" stroke-width="1.3"/>
+              <text x="24" y="151" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">3. Perzistence v systému</text>
+              <text x="24" y="167" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Zápis do /etc/cron.d, ~/.config/systemd/user (#ak-boot-v3)</text>
+
+              <line x1="235" y1="176" x2="235" y2="190" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ar-d)"/>
+
+              <rect x="12" y="194" width="446" height="36" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+              <text x="24" y="216" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#14532d">4. Vstup do hlavní C2 smyčky (resolve_cnc_addr -&gt; TCP :34994)</text>
+            </svg>
+          </div>
+
+          <div class="card grow">
+            <h3>Ověření za běhu</h3>
+            <p>
+              V pravém výpisu <code>ps aux</code> z Alpine Linuxu je patrné, že se binárka maskuje jako jaderné vlákno
+              <code>{kworker/0:1}</code> (PID 2474 a 2478), ale na rozdíl od pravých vláken jádra má nenulovou
+              virtuální paměť (VSZ) a odkazuje na smazaný soubor <code>/tmp/bot</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="shot">
+          <img src="screenshots/alpine_psaux.png" alt="ps aux kworker" />
+          <span>Výpis ps aux v Alpine Linuxu: PID 2474 a 2478 maskované jako {kworker/0:1}</span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Potvrzení statické analýzy chováním procesu v izolovaném OS</span>
+        <span>6 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">06 // KRYPTOANALÝZA KONFIGURACE</span>
+        <span>DEŠIFROVÁNÍ TABULKY ŘETĚZCŮ (0x40B560)</span>
+      </div>
+      <h2>Slabina XOR obfuskace (klíč <code>0x6D53D2C2</code> &rarr; <code>0x2E</code>)</h2>
+      <div class="grid-2">
+        <div class="col-stack">
+          <div class="diagram-box">
+            <div class="diagram-label">Matematická redukce 32bitového klíče na 1 bajt</div>
+            <svg viewBox="0 0 520 215" xmlns="http://www.w3.org/2000/svg">
+              <rect x="14" y="12" width="492" height="44" rx="5" fill="#fee2e2" stroke="#991b1b" stroke-width="1.3"/>
+              <text x="26" y="31" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#991b1b">32bitový klíč v .data (0x4ef0f4): 0x6D53D2C2</text>
+              <text x="26" y="48" font-family="IBM Plex Mono, monospace" font-size="11" fill="#111318">Bajty v paměti (Little-Endian): [ C2 ]  [ D2 ]  [ 53 ]  [ 6D ]</text>
+
+              <text x="26" y="82" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">Vzhledem k asociativitě operace XOR (a ^ b ^ c ^ d):</text>
+              <rect x="14" y="92" width="492" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+              <text x="26" y="116" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="700" fill="#1d4ed8">K_eff = 0xC2 ^ 0xD2 ^ 0x53 ^ 0x6D = 0x2E</text>
+
+              <text x="26" y="152" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#262b36">Aplikace na šifrovaný záznam 0x01 (.rodata 0x4c5598):</text>
+              <rect x="14" y="162" width="492" height="44" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+              <text x="26" y="181" font-family="IBM Plex Mono, monospace" font-size="11" fill="#111318">43 56 19 5d 5a 4f 5a 00 4a 5b 4d 45 4a 40 5d 00 41 5c 49 ^ 0x2E</text>
+              <text x="26" y="198" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#14532d">──►  "mx7stat.duckdns.org"</text>
+            </svg>
+          </div>
+
+          <div class="card grow">
+            <h3>Bezpečnostní zhodnocení</h3>
+            <p>
+              Změna 32bitového klíče (<code>0xDEADBEEF</code> &rarr; <code>0x6D53D2C2</code>) obejde staré statické signatury,
+              ale jde o porušení <strong>Kerckhoffsova principu</strong> a triviální jednoznakovou XOR substituci (<code>0x2E</code>).
+            </p>
+          </div>
+        </div>
+
+        <div class="code-box">
+          <div class="code-box-title">Ghidra Decompiler • FUN_0040b560 (obfuscate)</div>
+          <div class="code-lines-wrap">
+            <div class="code-line hl-xor">uint32_t xor_key = DAT_004ef0f4; // .data: 0x6D53D2C2</div>
+            <div class="code-line">long entry_offset = (ulong)(param_1 &amp; 0xff) * 0x10;</div>
+            <div class="code-line">char **str_ptr = (char **)(&amp;DAT_004fa920 + entry_offset);</div>
+            <div class="code-line">uint16_t len = *(uint16_t *)(&amp;DAT_004fa928 + entry_offset);</div>
+            <div class="code-line">for (int i = 0; i &lt; len; i++) {</div>
+            <div class="code-line hl-xor">  (*str_ptr)[i] ^= (uint8_t)(xor_key);        // ^ 0xC2</div>
+            <div class="code-line hl-xor">  (*str_ptr)[i] ^= (uint8_t)(xor_key &gt;&gt; 8);   // ^ 0xD2</div>
+            <div class="code-line hl-xor">  (*str_ptr)[i] ^= (uint8_t)(xor_key &gt;&gt; 16);  // ^ 0x53</div>
+            <div class="code-line hl-xor">  (*str_ptr)[i] ^= (uint8_t)(xor_key &gt;&gt; 24);  // ^ 0x6D</div>
+            <div class="code-line">}</div>
+            <div class="code-line hl-ok">// Každý bajt řetězce je xorován konstantou 0x2E</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Statická extrakce C2 domén bez nutnosti spouštění vzorku</span>
+        <span>7 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">07 // REKONSTRUKCE C2 PROTOKOLU</span>
+        <span>HANDSHAKE A BINÁRNÍ FORMÁT PŘÍKAZŮ</span>
+      </div>
+      <h2>C2 port 34994, 19bajtový Handshake a DDoS příkazy</h2>
+      <div class="col-stack" style="flex:1;">
+        <div class="diagram-box" style="padding: 0.9rem 1.2rem;">
+          <div class="diagram-label">Rekonstruovaná struktura paketů aplikační vrstvy C2 (TCP port 34994 / 0xb288)</div>
+          <svg viewBox="0 0 1120 195" xmlns="http://www.w3.org/2000/svg">
+            <text x="10" y="20" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">A) Registrační Handshake (Bot -&gt; C2, celkem 19 bajtů):</text>
+
+            <rect x="10" y="30" width="210" height="48" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+            <text x="22" y="50" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">00 00 00 01 (4 B)</text>
+            <text x="22" y="68" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="#111318">Hlavička připojení bota</text>
+
+            <rect x="226" y="30" width="420" height="48" rx="4" fill="#fee2e2" stroke="#991b1b" stroke-width="1.5"/>
+            <text x="238" y="50" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#991b1b">c9 93 fb a4 bf 08 42 b3 (8 B)</text>
+            <text x="238" y="68" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="#111318">Unikátní autentizační token tohoto forku (DAT_004c5590)</text>
+
+            <rect x="652" y="30" width="130" height="48" rx="4" fill="#eceff4" stroke="#aeb7c7"/>
+            <text x="664" y="50" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">06 (1 B)</text>
+            <text x="664" y="68" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="#262b36">Délka řetězce</text>
+
+            <rect x="788" y="30" width="320" height="48" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+            <text x="800" y="50" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#14532d">"x86_64" (6 B)</text>
+            <text x="800" y="68" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="#111318">Identifikátor architektury (nebo argv[1])</text>
+
+            <text x="10" y="112" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">B) Řídicí příkaz útoku (C2 -&gt; Bot, funkce attack_parse 0x4045f0):</text>
+
+            <rect x="10" y="122" width="155" height="52" rx="4" fill="#eceff4" stroke="#aeb7c7"/>
+            <text x="20" y="143" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#111318">packet_len (2 B)</text>
+            <text x="20" y="162" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#525c70">0x0000 = Heartbeat</text>
+
+            <rect x="171" y="122" width="175" height="52" rx="4" fill="#dbeafe" stroke="#1d4ed8"/>
+            <text x="181" y="143" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">duration (4 B)</text>
+            <text x="181" y="162" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#111318">Délka útoku (sec, BE)</text>
+
+            <rect x="352" y="122" width="155" height="52" rx="4" fill="#dbeafe" stroke="#1d4ed8"/>
+            <text x="362" y="143" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#1d4ed8">vector_id (1 B)</text>
+            <text x="362" y="162" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#111318">UDP / SYN / HTTP</text>
+
+            <rect x="513" y="122" width="135" height="52" rx="4" fill="#eceff4" stroke="#aeb7c7"/>
+            <text x="523" y="143" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#111318">targets N (1 B)</text>
+            <text x="523" y="162" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#525c70">Počet cílů (N &ge; 1)</text>
+
+            <rect x="654" y="122" width="235" height="52" rx="4" fill="#fee2e2" stroke="#991b1b"/>
+            <text x="664" y="143" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#991b1b">targets[] (N &times; 5 B)</text>
+            <text x="664" y="162" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#111318">4 B IPv4 + 1 B CIDR maska</text>
+
+            <rect x="895" y="122" width="213" height="52" rx="4" fill="#eceff4" stroke="#aeb7c7"/>
+            <text x="905" y="143" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="700" fill="#111318">options[] (TLV)</text>
+            <text x="905" y="162" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#525c70">Porty, příznaky, payload</text>
+          </svg>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Ochrana C2 konfigurace v RAM</h3>
+            <p>
+              V <code>resolve_cnc_addr</code> (<code>0x40ac40</code>) bot doménu odemkne, přeloží a <strong>ihned v paměti opět zašifruje</strong> proti dumpu RAM.
+            </p>
+            <div class="card-footer-note">
+              Cílový port je zapsán v Little-Endian jako <code>0xb288</code> = <strong>TCP 34994</strong>.
+            </div>
+          </div>
+          <div class="card">
+            <h3>Rozdíl oproti původnímu Mirai (2016)</h3>
+            <p>
+              Místo pouhých 4 bajtů posílá tento fork <strong>8bajtový token</strong> (<code>c9 93 fb a4 bf 08 42 b3</code>) pro odfiltrování skenerů.
+            </p>
+            <div class="card-footer-note ok">
+              12bajtový prefix slouží jako spolehlivý podpis pro detekci v Suricata NIDS.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Kompletní binární specifikace C2 protokolu získaná dekompilací v Ghidře</span>
+        <span>8 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">08 // DYNAMICKÁ ANALÝZA (WIRESHARK)</span>
+        <span>ZACHYCENÍ SÍŤOVÉ KOMUNIKACE C2</span>
+      </div>
+      <h2>Přímé DNS dotazy a extrahované C2 domény (IOC)</h2>
+      <div class="grid-2-wide">
+        <div class="col-stack">
+          <table>
+            <thead>
+              <tr>
+                <th>Index</th>
+                <th>Dešifrovaná C2 doména</th>
+                <th>DNS Server</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>0x01</code></td>
+                <td><code>mx7stat.duckdns[.]org</code></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+              </tr>
+              <tr>
+                <td><code>0x05</code></td>
+                <td><code>djii345fkkier.ccwu[.]cc</code></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+              </tr>
+              <tr>
+                <td><code>0x06</code></td>
+                <td><code>dfweiiidf.cc[.]cd</code></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+              </tr>
+              <tr>
+                <td><code>0x07</code></td>
+                <td><code>yougegpt.eu[.]org</code></td>
+                <td><code>223.5.5.5</code> / <code>119.29.29.29</code></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="diagram-box" style="flex:1;">
+            <div class="diagram-label">Časová osa zachycených paketů (virbr-mal)</div>
+            <svg viewBox="0 0 470 175" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="ar-s1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+                </marker>
+                <marker id="ar-s2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#991b1b"/>
+                </marker>
+              </defs>
+              <text x="16" y="20" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#111318">Alpine VM (.100.88)</text>
+              <text x="315" y="20" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="700" fill="#1d4ed8">Hostitel DNAT (.100.1)</text>
+              <line x1="75" y1="28" x2="75" y2="165" stroke="#aeb7c7" stroke-width="1.6"/>
+              <line x1="385" y1="28" x2="385" y2="165" stroke="#aeb7c7" stroke-width="1.6"/>
+
+              <line x1="75" y1="50" x2="380" y2="50" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ar-s1)"/>
+              <text x="88" y="44" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#111318">1. UDP DNS A (4 domény) -&gt; 223.5.5.5 / 119.29.29.29</text>
+
+              <line x1="385" y1="82" x2="80" y2="82" stroke="#991b1b" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-s2)"/>
+              <text x="115" y="76" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#991b1b">2. DNS Response: Refused (izolovaný testbed)</text>
+
+              <line x1="75" y1="118" x2="380" y2="118" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ar-s1)"/>
+              <text x="95" y="112" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#111318">3. Fallback TCP [SYN] -&gt; 115.11.111.11:22</text>
+
+              <line x1="385" y1="150" x2="80" y2="150" stroke="#991b1b" stroke-width="1.5" marker-end="url(#ar-s2)"/>
+              <text x="125" y="144" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#991b1b">4. TCP [RST, ACK] (ukončení spojení)</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="shot">
+          <img src="screenshots/wireshark.png" alt="Wireshark DNS C2" />
+          <span>Wireshark (virbr-mal): DNS dotazy na 4 C2 domény a TCP SYN na 115.11.111.11:22</span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Ověření statické dešifrace živým zachycením paketů (.pcap)</span>
+        <span>9 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 10 -->
+    <section class="slide">
+      <div class="slide-top">
+        <span class="tag">09 // MOCK C2, SURICATA NIDS A ZÁVĚR</span>
+        <span>EMULACE C2 A DETEKCE NA SÍŤOVÉ VRSTVĚ</span>
+      </div>
+      <h2>Emulace Mock C2, detekční pravidla Suricata a závěr</h2>
+      <div class="col-stack" style="flex:1;">
+        <div class="diagram-box" style="padding: 0.75rem 1.1rem;">
+          <div class="diagram-label">Protihodnota analýzy: Od binárního kódu k síťové ochraně</div>
+          <svg viewBox="0 0 1120 82" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="ar-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+              </marker>
+            </defs>
+            <rect x="10" y="10" width="330" height="60" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+            <text x="24" y="33" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#1d4ed8">1. Python Mock C2 (:4444)</text>
+            <text x="24" y="53" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Ověřuje 19B handshake &amp; posílá testovací rámec</text>
+
+            <line x1="342" y1="40" x2="388" y2="40" stroke="#15803d" stroke-width="2" marker-end="url(#ar-ok)"/>
+
+            <rect x="394" y="10" width="340" height="60" rx="5" fill="#fee2e2" stroke="#991b1b" stroke-width="1.4"/>
+            <text x="408" y="33" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#991b1b">2. Suricata NIDS (L7 Signatury)</text>
+            <text x="408" y="53" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Detekce 12B prefixu handshake + DNS IOC</text>
+
+            <line x1="736" y1="40" x2="782" y2="40" stroke="#15803d" stroke-width="2" marker-end="url(#ar-ok)"/>
+
+            <rect x="788" y="10" width="322" height="60" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+            <text x="802" y="33" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="700" fill="#14532d">3. Mitigace v síti</text>
+            <text x="802" y="53" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#111318">Vynucení lokálního DNS &amp; blokace egress C2</text>
+          </svg>
+        </div>
+
+        <div class="grid-2">
+          <div class="code-box">
+            <div class="code-box-title">Suricata NIDS • Detekční pravidla (local.rules)</div>
+            <div class="code-lines-wrap">
+              <div class="code-line hl-c2">alert tcp $HOME_NET any -&gt; $EXTERNAL_NET any (</div>
+              <div class="code-line">  msg:"MALWARE-CNC Linux.Mirai Handshake";</div>
+              <div class="code-line">  flow:established,to_server; dsize:13&lt;&gt;32;</div>
+              <div class="code-line hl-xor">  content:"|00 00 00 01 c9 93 fb a4 bf 08 42 b3|";</div>
+              <div class="code-line">  depth:12; classtype:trojan-activity;</div>
+              <div class="code-line">  sid:20261201; rev:1; )</div>
+              <div class="code-line" style="margin-top:0.35rem;">alert dns $HOME_NET any -&gt; any 53 (</div>
+              <div class="code-line">  msg:"MALWARE-CNC Mirai C2 Domain Query";</div>
+              <div class="code-line hl-ok">  dns.query; content:"djii345fkkier.ccwu.cc";</div>
+              <div class="code-line">  nocase; sid:20261202; rev:1; )</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Hlavní závěry projektu</h3>
+            <ul>
+              <li><strong>Izolovaný sandbox:</strong> most <code>virbr-mal</code> s <code>DNAT</code> bezpečně zachytil přímý DNS provoz.</li>
+              <li><strong>Mock C2 server:</strong> Python listener na portu <code>4444</code> ověřuje 19B handshake a posílá příkazy.</li>
+              <li><strong>Slabé XOR šifrování:</strong> silné maskování (<code>kworker/0:1</code>) kontrastuje s 1bajtovým klíčem <code>0x2E</code>.</li>
+              <li><strong>Odolnější detekce:</strong> 12B prefix tokenu forku zachytí komunikaci i při změně domén přes DDNS.</li>
+            </ul>
+            <div class="card-footer-note ok">
+              Všechny cíle projektu splněny • Děkuji za pozornost, prostor pro dotazy.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>FEI VŠB-TU Ostrava • ZBK • 2. prosince 2026</span>
+        <span>10 / 10</span>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="prevBtn" type="button">&larr; Předchozí</button>
+    <button class="ctrl-btn" id="nextBtn" type="button">Další &rarr;</button>
+    <button class="ctrl-btn" id="fsBtn" type="button">Celá obrazovka</button>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    let current = 0;
+
+    function showSlide(idx) {
+      current = (idx + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => showSlide(current - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => showSlide(current + 1));
+    document.getElementById('fsBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); showSlide(current + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); showSlide(current - 1); }
+    });
+  </script>
+</body>
+</html>
